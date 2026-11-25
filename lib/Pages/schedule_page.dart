@@ -1,0 +1,756 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:project_application_uas/Pages/Task_detail_Page.dart';
+import 'package:project_application_uas/utility/task_card.dart';
+import 'package:syncfusion_flutter_calendar/calendar.dart';
+import 'package:project_application_uas/utility/task_data.dart';
+import 'package:project_application_uas/utility/task_model.dart';
+import 'package:project_application_uas/utility/notification.dart';
+
+class ScheduleWidget extends StatefulWidget {
+  final VoidCallback? onRefresh;
+
+  const ScheduleWidget({super.key, this.onRefresh});
+
+  @override
+  State<ScheduleWidget> createState() => _ScheduleWidgetState();
+}
+
+class _ScheduleWidgetState extends State<ScheduleWidget> {
+  DateTime _selectedDate = DateTime.now();
+  final CalendarController _calendarController = CalendarController();
+
+  @override
+  void dispose() {
+    _calendarController.dispose();
+    super.dispose();
+  }
+
+  void _refreshData() {
+    // Use post frame callback to avoid setState during build
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() {
+          // Trigger rebuild with updated data
+        });
+        if (widget.onRefresh != null) {
+          widget.onRefresh!();
+        }
+      }
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _calendarController.selectedDate = _selectedDate;
+    refreshCurrentUserTasks().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  // Get tasks for a specific date
+  List<Task> _getTasksForDate(DateTime date) {
+    return currentUserTasks.where((task) {
+      if (!task.isValid()) return false;
+
+      final taskDate = DateTime(
+        task.deadline.year,
+        task.deadline.month,
+        task.deadline.day,
+      );
+      final selectedDate = DateTime(date.year, date.month, date.day);
+
+      return taskDate.isAtSameMomentAs(selectedDate);
+    }).toList();
+  }
+
+  // Get task color based on status and priority
+  Color _getTaskColor(Task task) {
+    if (task.isDone) {
+      return const Color(0xFF588A72);
+    } else if (task.isOverdue()) {
+      return const Color(0xFFB96C72);
+    } else {
+      switch (task.priority) {
+        case 'Tinggi':
+          return Colors.deepOrange.shade300;
+        case 'Sedang':
+          return const Color(0xFFB0925A);
+        case 'Rendah':
+          return const Color(0xFF7187B2);
+        default:
+          return Colors.grey;
+      }
+    }
+  }
+
+  // Create data source for SfCalendar
+  TaskDataSource _getCalendarDataSource() {
+    List<TaskAppointment> appointments = [];
+
+    for (Task task in currentUserTasks) {
+      if (task.isValid()) {
+        appointments.add(
+          TaskAppointment(
+            task: task,
+            startTime: task.deadline,
+            endTime: task.deadline.add(const Duration(hours: 1)),
+            subject: task.title,
+            color: _getTaskColor(task),
+            isAllDay: true,
+          ),
+        );
+      }
+    }
+
+    return TaskDataSource(appointments);
+  }
+
+  // Build SfCalendar
+  Widget _buildSfCalendar() {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+          margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(18.r),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18.r),
+            child: SfCalendar(
+              view: CalendarView.month,
+              controller: _calendarController,
+              dataSource: _getCalendarDataSource(),
+              monthViewSettings: MonthViewSettings(
+                appointmentDisplayMode: MonthAppointmentDisplayMode.appointment,
+                showAgenda: false,
+                monthCellStyle: MonthCellStyle(
+                  backgroundColor: scheme.surfaceContainerLow,
+                  todayBackgroundColor: scheme.primaryContainer.withValues(alpha: .45),
+                  leadingDatesBackgroundColor: scheme.surfaceContainerLow,
+                  trailingDatesBackgroundColor: scheme.surfaceContainerLow,
+                ),
+                agendaItemHeight: 50.h,
+                navigationDirection: MonthNavigationDirection.horizontal,
+              ),
+              headerStyle: CalendarHeaderStyle(
+                textAlign: TextAlign.center,
+                backgroundColor: scheme.surfaceContainerLow,
+                textStyle: TextStyle(
+                  fontSize: 18.sp,
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+              viewHeaderStyle: ViewHeaderStyle(
+                backgroundColor: scheme.surfaceContainerLow,
+                dayTextStyle: TextStyle(
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+              selectionDecoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(alpha: .45),
+                border: Border.all(color: scheme.primary.withValues(alpha: .45)),
+                borderRadius: BorderRadius.circular(10.r),
+              ),
+              todayHighlightColor: scheme.primary,
+              cellBorderColor: scheme.outlineVariant.withValues(alpha: .65),
+              onSelectionChanged: (CalendarSelectionDetails details) {
+                if (details.date != null && mounted) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) {
+                      setState(() {
+                        _selectedDate = details.date!;
+                        _calendarController.selectedDate = details.date!;
+                      });
+                    }
+                  });
+                }
+              },
+              appointmentBuilder: (
+                BuildContext context,
+                CalendarAppointmentDetails details,
+              ) {
+                final TaskAppointment appointment = details.appointments.first;
+                return Container(
+                      margin: EdgeInsets.symmetric(
+                        horizontal: 1.w,
+                        vertical: 0.5.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: appointment.color,
+                        borderRadius: BorderRadius.circular(3.r),
+                      ),
+                      child: Center(
+                        child: Text(
+                          appointment.task.title,
+                          style: TextStyle(
+                            color: const Color(0xFFCFD5DF),
+                            fontSize: 8.sp,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
+                    .animate()
+                    .fadeIn(duration: 400.ms)
+                    .scale(begin: const Offset(0.8, 0.8), duration: 300.ms);
+              },
+              //! FIX 2: Improved monthCellBuilder with proper state management
+              monthCellBuilder: (
+                BuildContext context,
+                MonthCellDetails details,
+              ) {
+                final tasksForDate = _getTasksForDate(details.date);
+                final now = DateTime.now();
+                final today = DateTime(now.year, now.month, now.day);
+                final cellDate = DateTime(
+                  details.date.year,
+                  details.date.month,
+                  details.date.day,
+                );
+                final selectedDate = DateTime(
+                  _selectedDate.year,
+                  _selectedDate.month,
+                  _selectedDate.day,
+                );
+
+                final isToday = cellDate.isAtSameMomentAs(today);
+                final isSelected = cellDate.isAtSameMomentAs(selectedDate);
+                final isCurrentMonth =
+                    details.date.month ==
+                    _calendarController.displayDate!.month;
+
+                return Container(
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? scheme.primaryContainer.withValues(alpha: .58)
+                            : isToday
+                                ? scheme.primaryContainer.withValues(alpha: .24)
+                                : Colors.transparent,
+                        border:
+                            isSelected
+                                ? Border.all(color: scheme.primary.withValues(alpha: .55), width: 1.2)
+                                : Border.all(color: scheme.outlineVariant.withValues(alpha: .55), width: 0.5),
+                        borderRadius:
+                            isSelected ? BorderRadius.circular(4.r) : null,
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(2.w),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                details.date.day.toString(),
+                                style: TextStyle(
+                                  fontSize: 12.sp,
+                                  fontWeight:
+                                      isToday || isSelected
+                                          ? FontWeight.bold
+                                          : FontWeight.normal,
+                                  color:
+                                      isCurrentMonth
+                                          ? (isSelected
+                                              ? Theme.of(
+                                                context,
+                                                ).colorScheme.primary
+                                              : Theme.of(
+                                                context,
+                                              ).colorScheme.onSurface)
+                                          : scheme.onSurfaceVariant.withValues(alpha: .45),
+                                ),
+                                overflow: TextOverflow.clip,
+                              ),
+                            ),
+                            if (tasksForDate.isNotEmpty) ...[
+                              SizedBox(height: 1.h),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children:
+                                    tasksForDate.take(3).map((task) {
+                                      return Container(
+                                            width: 5.w,
+                                            height: 5.h,
+                                            margin: EdgeInsets.symmetric(
+                                              horizontal: 0.5.w,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: _getTaskColor(task),
+                                              shape: BoxShape.circle,
+                                            ),
+                                          )
+                                          .animate()
+                                          .fadeIn(
+                                            duration: 600.ms,
+                                            delay:
+                                                (tasksForDate.indexOf(task) *
+                                                        100)
+                                                    .ms,
+                                          )
+                                          .scale(
+                                            begin: const Offset(0.5, 0.5),
+                                            duration: 400.ms,
+                                          );
+                                    }).toList(),
+                              ),
+                              if (tasksForDate.length > 3)
+                                Text(
+                                      '+${tasksForDate.length - 3}',
+                                      style: TextStyle(
+                                        fontSize: 7.sp,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    )
+                                    .animate()
+                                    .fadeIn(duration: 500.ms, delay: 300.ms)
+                                    .slideY(begin: 0.5, duration: 400.ms),
+                            ],
+                          ],
+                        ),
+                      ),
+                    )
+                    .animate()
+                    .fadeIn(duration: 300.ms)
+                    .scale(
+                      begin:
+                          isSelected
+                              ? const Offset(0.95, 0.95)
+                              : const Offset(1.0, 1.0),
+                      end: const Offset(1.0, 1.0),
+                      duration: 200.ms,
+                    );
+              },
+            ),
+          ),
+        )
+        .animate()
+        .fadeIn(duration: 600.ms, delay: 150.ms)
+        .slideY(begin: -0.2, duration: 800.ms, curve: Curves.easeOutBack)
+        .shimmer(duration: 1500.ms, delay: 800.ms);
+  }
+
+  // Build task list for selected date using TaskCard - SCROLLABLE CONTAINER ONLY
+  Widget _buildTaskList() {
+    final tasks = _getTasksForDate(_selectedDate);
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+          margin: EdgeInsets.only(
+            left: 16.w,
+            right: 16.w,
+            top: 8.h,
+            bottom: 16.h,
+          ),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(18.r),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header - Fixed
+              Container(
+                padding: EdgeInsets.all(16.w),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(18.r),
+                    topRight: Radius.circular(18.r),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                          Icons.schedule,
+                          color: scheme.primary,
+                          size: 20.sp,
+                        )
+                        .animate()
+                        .fadeIn(duration: 400.ms)
+                        .rotate(duration: 600.ms, delay: 200.ms),
+                    SizedBox(width: 8.w),
+                    Text(
+                          'Tugas ${_formatDate(_selectedDate)}',
+                          style: TextStyle(
+                            fontSize: 14.sp,
+                            fontWeight: FontWeight.bold,
+                            color: scheme.onSurface,
+                          ),
+                        )
+                        .animate()
+                        .fadeIn(duration: 500.ms, delay: 100.ms)
+                        .slideX(begin: -0.3, duration: 600.ms),
+                    const Spacer(),
+                    Text(
+                          '${tasks.length} tugas',
+                          style: TextStyle(
+                            fontSize: 12.sp,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        )
+                        .animate()
+                        .fadeIn(duration: 500.ms, delay: 200.ms)
+                        .slideX(begin: 0.3, duration: 600.ms),
+                  ],
+                ),
+              ),
+
+              // Scrollable Task List Content - Expanded to fill remaining space
+              Expanded(
+                child:
+                    tasks.isEmpty
+                        ? Container(
+                          padding: EdgeInsets.all(32.w),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                    Icons.event_note,
+                                    size: 48.sp,
+                                    color: Colors.grey.shade300,
+                                  )
+                                  .animate()
+                                  .fadeIn(duration: 800.ms)
+                                  .scale(
+                                    begin: const Offset(0.5, 0.5),
+                                    duration: 600.ms,
+                                  )
+                                  .then()
+                                  .shake(duration: 500.ms),
+                              SizedBox(height: 8.h),
+                              Text(
+                                    'Tidak ada tugas',
+                                    style: TextStyle(
+                                      color: Colors.grey.shade500,
+                                      fontSize: 14.sp,
+                                    ),
+                                  )
+                                  .animate()
+                                  .fadeIn(duration: 600.ms, delay: 400.ms)
+                                  .slideY(begin: 0.3, duration: 500.ms),
+                            ],
+                          ),
+                        )
+                        : ListView.builder(
+                          padding: EdgeInsets.symmetric(vertical: 8.h),
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          itemCount: tasks.length,
+                          itemBuilder: (context, index) {
+                            final task = tasks[index];
+                            return Padding(
+                              padding: EdgeInsets.only(bottom: 4.h),
+                              child: TaskCard(
+                                    task: task,
+                                    onDelete: () {
+                                      _showDeleteConfirmation(task);
+                                    },
+                                    onTap: () async {
+                                      final result = await Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder:
+                                              (context) => TaskDetailPage(
+                                                task: task,
+                                                onTaskUpdated: () {
+                                                  WidgetsBinding.instance
+                                                      .addPostFrameCallback((
+                                                        _,
+                                                      ) {
+                                                        if (mounted) {
+                                                          _refreshData();
+                                                        }
+                                                      });
+                                                },
+                                              ),
+                                        ),
+                                      );
+                                      if (result == true) {
+                                        WidgetsBinding.instance
+                                            .addPostFrameCallback((_) {
+                                              if (mounted) {
+                                                _refreshData();
+                                              }
+                                            });
+                                      }
+                                    },
+                                  )
+                                  .animate()
+                                  .fadeIn(
+                                    duration: 600.ms,
+                                    delay: (index * 100).ms,
+                                  )
+                                  .slideX(
+                                    begin: index % 2 == 0 ? -0.5 : 0.5,
+                                    duration: 500.ms,
+                                    delay: (index * 100).ms,
+                                  )
+                                  .scale(
+                                    begin: const Offset(0.9, 0.9),
+                                    duration: 400.ms,
+                                    delay: (index * 100 + 200).ms,
+                                  ),
+                            );
+                          },
+                        ),
+              ),
+            ],
+          ),
+        )
+        .animate()
+        .fadeIn(delay: 250.ms, duration: 700.ms)
+        .slideY(begin: 0.3, duration: 800.ms, curve: Curves.easeOutCubic)
+        .scale(
+          begin: const Offset(0.95, 0.95),
+          duration: 600.ms,
+          delay: 300.ms,
+        );
+  }
+
+  // Show delete confirmation dialog
+  void _showDeleteConfirmation(Task task) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Hapus Tugas')
+              .animate()
+              .fadeIn(duration: 400.ms)
+              .slideY(begin: -0.2, duration: 500.ms),
+          content: Text(
+                'Apakah Anda yakin ingin menghapus tugas "${task.title}"?',
+              )
+              .animate()
+              .fadeIn(duration: 500.ms, delay: 200.ms)
+              .slideY(begin: 0.2, duration: 600.ms),
+          actions: [
+            TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Batal'),
+                )
+                .animate()
+                .fadeIn(duration: 400.ms, delay: 400.ms)
+                .slideX(begin: -0.3, duration: 500.ms),
+            TextButton(
+                  onPressed: () {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) {
+                        deleteTask(task.id);
+                        _refreshData();
+                        Navigator.of(context).pop();
+                        NotificationHelper.showSuccess(
+                          context: context,
+                          message: 'Tugas "${task.title}" berhasil dihapus.',
+                        );
+                      }
+                    });
+                  },
+                  child: const Text(
+                    'Hapus',
+                    style: TextStyle(color: const Color(0xFFB96C72)),
+                  ),
+                )
+                .animate()
+                .fadeIn(duration: 400.ms, delay: 500.ms)
+                .slideX(begin: 0.3, duration: 500.ms)
+                .shake(delay: 1000.ms, duration: 200.ms),
+          ],
+        );
+      },
+    );
+  }
+
+  // Build quick stats
+  Widget _buildQuickStats() {
+    final stats = getTaskStatistics();
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+          margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+          padding: EdgeInsets.all(16.w),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(18.r),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildStatItem('Total', stats['total'] ?? 0, Icons.assignment),
+              _buildStatItem(
+                'Selesai',
+                stats['completed'] ?? 0,
+                Icons.check_circle,
+              ),
+              _buildStatItem('Tertunda', stats['pending'] ?? 0, Icons.pending),
+              _buildStatItem('Hari Ini', stats['today'] ?? 0, Icons.today),
+            ],
+          ),
+        )
+        .animate()
+        .fadeIn(delay: 50.ms, duration: 800.ms)
+        .slideY(begin: -0.3, duration: 900.ms, curve: Curves.easeOutBack)
+        .scale(begin: const Offset(0.9, 0.9), duration: 700.ms, delay: 100.ms);
+  }
+
+  Widget _buildStatItem(String label, int value, IconData icon) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Container(
+          padding: EdgeInsets.all(9.sp),
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            borderRadius: BorderRadius.circular(12.r),
+          ),
+          child: Icon(icon, color: scheme.primary, size: 20.sp),
+        ),
+        SizedBox(height: 4.h),
+        Text(
+              value.toString(),
+              style: TextStyle(
+                fontSize: 18.sp,
+                fontWeight: FontWeight.bold,
+                 color: scheme.onSurface,
+              ),
+            )
+            .animate()
+            .fadeIn(duration: 700.ms, delay: 200.ms)
+            .slideY(begin: 0.5, duration: 600.ms)
+            .then(),
+        Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.sp,
+                 color: scheme.onSurfaceVariant,
+              ),
+            )
+            .animate()
+            .fadeIn(duration: 600.ms, delay: 400.ms)
+            .slideY(begin: 0.3, duration: 500.ms),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: Column(
+        children: [
+          // Fixed top section
+          SingleChildScrollView(
+                child: Column(
+                  children: [
+                    SizedBox(height: 16.h),
+                    _buildQuickStats(),
+                    _buildSfCalendar(),
+                  ],
+                ),
+              )
+              .animate()
+              .fadeIn(duration: 500.ms)
+              .slideY(begin: -0.1, duration: 700.ms),
+          // Scrollable task list section
+          Expanded(
+            child: _buildTaskList()
+                .animate()
+                .fadeIn(duration: 600.ms, delay: 300.ms)
+                .slideY(
+                  begin: 0.2,
+                  duration: 800.ms,
+                  curve: Curves.easeOutCubic,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    const days = [
+      'Minggu',
+      'Senin',
+      'Selasa',
+      'Rabu',
+      'Kamis',
+      'Jumat',
+      'Sabtu',
+    ];
+
+    final today = DateTime.now();
+    final tomorrow = today.add(const Duration(days: 1));
+    final yesterday = today.subtract(const Duration(days: 1));
+
+    if (date.day == today.day &&
+        date.month == today.month &&
+        date.year == today.year) {
+      return 'Hari Ini';
+    } else if (date.day == tomorrow.day &&
+        date.month == tomorrow.month &&
+        date.year == tomorrow.year) {
+      return 'Besok';
+    } else if (date.day == yesterday.day &&
+        date.month == yesterday.month &&
+        date.year == yesterday.year) {
+      return 'Kemarin';
+    } else {
+      return '${days[date.weekday % 7]}, ${date.day}/${date.month}';
+    }
+  }
+}
+
+// Custom appointment class for tasks
+class TaskAppointment extends Appointment {
+  final Task task;
+
+  TaskAppointment({
+    required this.task,
+    required super.startTime,
+    required super.endTime,
+    required super.subject,
+    required super.color,
+    super.isAllDay,
+  });
+}
+
+// Custom data source for SfCalendar
+class TaskDataSource extends CalendarDataSource {
+  TaskDataSource(List<TaskAppointment> source) {
+    appointments = source;
+  }
+
+  @override
+  DateTime getStartTime(int index) {
+    return appointments![index].startTime;
+  }
+
+  @override
+  DateTime getEndTime(int index) {
+    return appointments![index].endTime;
+  }
+
+  @override
+  String getSubject(int index) {
+    return appointments![index].subject;
+  }
+
+  @override
+  Color getColor(int index) {
+    return appointments![index].color;
+  }
+
+  @override
+  bool isAllDay(int index) {
+    return appointments![index].isAllDay;
+  }
+}

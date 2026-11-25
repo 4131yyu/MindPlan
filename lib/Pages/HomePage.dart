@@ -1,0 +1,822 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../utility/task_card.dart';
+import '../utility/task_data.dart';
+import '../utility/task_model.dart';
+import '../utility/user_session.dart';
+import '../utility/notification.dart';
+import '../utility/reminder_service.dart';
+import 'category_page.dart';
+import 'settings_page.dart';
+import 'Task_detail_Page.dart';
+
+class HomePage extends StatefulWidget {
+  final ValueChanged<int>? onNavigate;
+
+  const HomePage({super.key, this.onNavigate});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage>
+    with AutomaticKeepAliveClientMixin, TickerProviderStateMixin {
+  final TextEditingController _searchController = TextEditingController();
+  final GlobalKey _menuButtonKey = GlobalKey();
+  late final TabController _tabController;
+  late final AnimationController _menuAnimationController;
+  OverlayEntry? _menuOverlayEntry;
+  String _searchQuery = '';
+  String _priority = 'Semua';
+  TaskSort _sort = TaskSort.deadline;
+  int _tabIndex = 0;
+  Task? _lastDeletedTask;
+  int? _lastDeletedIndex;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 5, vsync: this);
+    _menuAnimationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 360),
+      reverseDuration: const Duration(milliseconds: 200),
+    );
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging && mounted) {
+        setState(() => _tabIndex = _tabController.index);
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncCurrentTaskReminders();
+    });
+  }
+
+  Future<void> refresh() async {
+    await refreshCurrentUserTasks();
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _menuOverlayEntry?.remove();
+    _menuAnimationController.dispose();
+    _tabController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final stats = getTaskStatistics();
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              // padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.asset(
+                    'assets/icons/1024.png',
+                    width: 36,
+                    height: 36,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'MindPlan',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 20,
+                      letterSpacing: 0.5,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Kelola tugasmu hari ini',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        centerTitle: false,
+        backgroundColor: scheme.surface,
+        foregroundColor: scheme.onSurface,
+        surfaceTintColor: Colors.transparent,
+        actions: [
+          IconButton(
+            key: _menuButtonKey,
+            icon: const Icon(Icons.menu),
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerLow,
+              foregroundColor: scheme.onSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            onPressed: _showQuickMenu,
+            tooltip: 'Buka menu',
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          dividerColor: Colors.transparent,
+          indicatorSize: TabBarIndicatorSize.tab,
+          padding: EdgeInsets.only(left: 8, right: 8, top: 8),
+          indicator: BoxDecoration(
+            color: scheme.primaryContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          labelColor: scheme.onPrimaryContainer,
+          unselectedLabelColor: scheme.onSurfaceVariant,
+          labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+          tabs: const [
+            Tab(text: 'Semua'),
+            Tab(text: 'Belum selesai'),
+            Tab(text: 'Selesai'),
+            Tab(text: 'Hari ini'),
+            Tab(text: 'Terlambat'),
+          ],
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: Column(
+              children: [
+                _DashboardHeader(stats: stats),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (value) => setState(() => _searchQuery = value),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'Cari judul, deskripsi, atau mata kuliah',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon:
+                          _searchQuery.isEmpty
+                              ? null
+                              : IconButton(
+                                tooltip: 'Hapus pencarian',
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _searchQuery = '');
+                                },
+                                icon: const Icon(Icons.clear),
+                              ),
+                      filled: true,
+                      fillColor:
+                          Theme.of(context).colorScheme.surfaceContainerLow,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                _FilterBar(
+                  priority: _priority,
+                  sort: _sort,
+                  onPriorityChanged:
+                      (value) => setState(() => _priority = value),
+                  onSortChanged: (value) => setState(() => _sort = value),
+                ),
+                Expanded(child: _buildTaskList()),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTaskList() {
+    final tasks = _visibleTasks();
+    if (tasks.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(32),
+          children: [
+            const SizedBox(height: 90),
+            Icon(
+              Icons.assignment_outlined,
+              size: 64,
+              color: Theme.of(context).colorScheme.outline,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Tidak ada tugas yang cocok.\nTekan tombol + untuk membuat tugas baru.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 720;
+          if (wide) {
+            // Two-column grid for wide screens
+            return GridView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 400,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 4,
+                childAspectRatio: 2.5,
+              ),
+              itemCount: tasks.length,
+              itemBuilder: (context, index) {
+                final task = tasks[index];
+                return TaskCard(
+                  task: task,
+                  onTap: () => _openTask(task),
+                  onDelete: () => _confirmDelete(task),
+                  onToggle: (_) => _toggleTask(task),
+                  onSwipeRight: () => _toggleTask(task),
+                  onSwipeLeft: () => _confirmDelete(task),
+                );
+              },
+            );
+          }
+          // Single column ListView for mobile - adaptive height
+          return ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+            itemCount: tasks.length,
+            itemBuilder: (context, index) {
+              final task = tasks[index];
+              return TaskCard(
+                task: task,
+                onTap: () => _openTask(task),
+                onDelete: () => _confirmDelete(task),
+                onToggle: (_) => _toggleTask(task),
+                onSwipeRight: () => _toggleTask(task),
+                onSwipeLeft: () => _confirmDelete(task),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  List<Task> _visibleTasks() {
+    final normalizedQuery = _searchQuery.trim().toLowerCase();
+    final tasks =
+        currentUserTasks.where((task) {
+          if (!task.isValid()) return false;
+          final matchesTab = switch (_tabIndex) {
+            0 => true,
+            1 => !task.isDone,
+            2 => task.isDone,
+            3 => task.isToday(),
+            _ => task.isOverdue(),
+          };
+          final matchesPriority =
+              _priority == 'Semua' || task.priority == _priority;
+          final searchable =
+              '${task.title} ${task.description} ${task.category}'
+                  .toLowerCase();
+          return matchesTab &&
+              matchesPriority &&
+              searchable.contains(normalizedQuery);
+        }).toList();
+
+    tasks.sort((first, second) {
+      return switch (_sort) {
+        TaskSort.deadline => first.deadline.compareTo(second.deadline),
+        TaskSort.priority => second.getPriorityLevel().compareTo(
+          first.getPriorityLevel(),
+        ),
+        TaskSort.title => first.title.toLowerCase().compareTo(
+          second.title.toLowerCase(),
+        ),
+      };
+    });
+    return tasks;
+  }
+
+  Future<void> _refresh() async {
+    if (mounted) setState(() {});
+  }
+
+  void _showQuickMenu() {
+    if (_menuOverlayEntry != null) {
+      _closeQuickMenu();
+      return;
+    }
+
+    final anchorContext = _menuButtonKey.currentContext;
+    if (anchorContext == null) return;
+    final anchorObject = anchorContext.findRenderObject();
+    final overlayObject = Overlay.of(context).context.findRenderObject();
+    if (anchorObject is! RenderBox || overlayObject is! RenderBox) return;
+
+    final anchorBottomRight = overlayObject.globalToLocal(
+      anchorObject.localToGlobal(anchorObject.size.bottomRight(Offset.zero)),
+    );
+    final right = (overlayObject.size.width - anchorBottomRight.dx)
+        .clamp(8.0, overlayObject.size.width - 272.0)
+        .toDouble();
+    final top = anchorBottomRight.dy + 8;
+
+    _menuOverlayEntry = OverlayEntry(
+      builder: (overlayContext) => Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: _closeQuickMenu,
+              child: const SizedBox.expand(),
+            ),
+          ),
+          Positioned(
+            right: right,
+            top: top,
+            width: 264,
+            child: AnimatedBuilder(
+              animation: _menuAnimationController,
+              builder: (context, child) => Opacity(
+                opacity: _menuAnimationController.value,
+                child: Transform.translate(
+                  offset: Offset(0, -10 * (1 - _menuAnimationController.value)),
+                  child: Transform.scale(
+                    scale: 0.96 + 0.04 * _menuAnimationController.value,
+                    alignment: Alignment.topLeft,
+                    child: child,
+                  ),
+                ),
+              ),
+              child: Material(
+                color: Theme.of(overlayContext).colorScheme.surfaceContainer,
+                elevation: 12,
+                shadowColor: Colors.black.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+                      child: Row(
+                        children: [
+                          ClipOval(
+                            child: Image.asset(
+                              'assets/icons/MindPlan_logo_circle.png',
+                              width: 26,
+                              height: 26,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Pintasan',
+                            style: Theme.of(overlayContext)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    _buildQuickMenuItem(
+                      index: 0,
+                      icon: Icons.person_outline,
+                      title: 'Profil',
+                      onTap: () {
+                        _closeQuickMenu();
+                        Navigator.pushNamed(context, '/profile');
+                      },
+                    ),
+                    _buildQuickMenuItem(
+                      index: 1,
+                      icon: Icons.category_outlined,
+                      title: 'Kategori tugas',
+                      onTap: () {
+                        _closeQuickMenu();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => CategoryPage(),
+                          ),
+                        );
+                      },
+                    ),
+                    _buildQuickMenuItem(
+                      index: 2,
+                      icon: Icons.settings_outlined,
+                      title: 'Pengaturan',
+                      onTap: () {
+                        _closeQuickMenu();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SettingsPage(),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    _buildQuickMenuItem(
+                      index: 3,
+                      icon: Icons.logout_rounded,
+                      title: 'Keluar',
+                      onTap: () {
+                        _closeQuickMenu();
+                        _showLogoutConfirmation();
+                      },
+                      foregroundColor: Theme.of(overlayContext).colorScheme.error,
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    Overlay.of(context).insert(_menuOverlayEntry!);
+    _menuAnimationController.forward(from: 0);
+  }
+
+  Widget _buildQuickMenuItem({
+    required int index,
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    Color? foregroundColor,
+  }) {
+    final start = index * 0.14;
+    final itemAnimation = CurvedAnimation(
+      parent: _menuAnimationController,
+      curve: Interval(start, 1, curve: Curves.easeOutCubic),
+    );
+    return FadeTransition(
+      opacity: itemAnimation,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(-0.08, 0),
+          end: Offset.zero,
+        ).animate(itemAnimation),
+        child: ListTile(
+          leading: Icon(icon, color: foregroundColor),
+          title: Text(title, style: foregroundColor == null ? null : TextStyle(color: foregroundColor)),
+          dense: true,
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showLogoutConfirmation() async {
+    final shouldLogout = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Konfirmasi keluar'),
+        content: const Text('Apakah Anda yakin ingin keluar dari akun?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.errorContainer,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onErrorContainer,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (shouldLogout != true || !mounted) return;
+    UserSession.instance.logout();
+    Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+  }
+
+  void _closeQuickMenu() {
+    if (_menuOverlayEntry == null) return;
+    _menuAnimationController.reverse().then((_) {
+      _menuOverlayEntry?.remove();
+      _menuOverlayEntry = null;
+    });
+  }
+
+  Future<void> _openTask(Task task) async {
+    final changed = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => TaskDetailPage(task: task)));
+    if (changed == true && mounted) setState(() {});
+  }
+
+  void _toggleTask(Task task) {
+    if (!toggleTaskStatus(task.id) || !mounted) return;
+    setState(() {});
+    _syncTaskReminder(task);
+    NotificationHelper.showInfo(
+      context: context,
+      message: task.isDone ? 'Tugas ditandai selesai' : 'Tugas dibuka kembali',
+    );
+  }
+
+  void _confirmDelete(Task task) {
+    showDialog<void>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Hapus tugas?'),
+            content: Text('Tugas “${task.title}” akan dihapus.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB96C72)),
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  _deleteTask(task);
+                },
+                child: const Text('Hapus'),
+              ),
+            ],
+          ),
+    );
+  }
+
+  Future<void> _deleteTask(Task task) async {
+    _lastDeletedTask = task;
+    _lastDeletedIndex = currentUserTasks.indexOf(task);
+    if (!deleteTask(task.id) || !mounted) return;
+    setState(() {});
+    try {
+      await ReminderService.instance.cancelTaskReminder(
+        task.reminderNotificationId,
+      );
+    } catch (error) {
+      debugPrint('Gagal membatalkan pengingat tugas: $error');
+    }
+    if (!mounted) return;
+    NotificationHelper.showInfo(
+      context: context,
+      title: 'Tugas dihapus',
+      message: 'Tugas "${task.title}" dihapus dari daftar.',
+      duration: const Duration(seconds: 5),
+      actionLabel: 'BATAL',
+      onAction: _undoDelete,
+    );
+  }
+  Future<void> _undoDelete() async {
+    final task = _lastDeletedTask;
+    final index = _lastDeletedIndex;
+    if (task == null || !restoreTask(task, index: index) || !mounted) return;
+    setState(() {});
+    _lastDeletedTask = null;
+    _lastDeletedIndex = null;
+    await _syncTaskReminder(task);
+  }
+
+  Future<void> _syncCurrentTaskReminders() async {
+    final preferences = await SharedPreferences.getInstance();
+    final enabled = preferences.getBool(taskRemindersEnabledPreferenceKey) ?? true;
+    for (final task in currentUserTasks) {
+      await _syncTaskReminder(task, enabled: enabled);
+    }
+  }
+
+  Future<void> _syncTaskReminder(Task task, {bool? enabled}) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final remindersEnabled =
+          enabled ??
+          (preferences.getBool(taskRemindersEnabledPreferenceKey) ?? true);
+      final minutesBefore = task.effectiveReminderMinutesBefore;
+      if (!remindersEnabled || task.isDone || minutesBefore == null) {
+        await ReminderService.instance.cancelTaskReminder(
+          task.reminderNotificationId,
+        );
+        return;
+      }
+      await ReminderService.instance.scheduleTaskReminder(
+        id: task.reminderNotificationId,
+        title: task.title,
+        deadline: task.deadline,
+        reminderOffsetMinutes: minutesBefore,
+      );
+    } catch (error) {
+      debugPrint('Gagal menyinkronkan pengingat tugas: $error');
+    }
+  }
+}
+
+class _DashboardHeader extends StatelessWidget {
+  final Map<String, int> stats;
+
+  const _DashboardHeader({required this.stats});
+
+  @override
+  Widget build(BuildContext context) {
+    final formatter = DateFormat('EEEE, dd MMMM', 'id_ID');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Halo, selamat datang',
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            formatter.format(DateTime.now()),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _StatTile(
+                  label: 'Total',
+                  value: stats['total'] ?? 0,
+                  color: const Color(0xFF6488B5),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatTile(
+                  label: 'Selesai',
+                  value: stats['completed'] ?? 0,
+                  color: const Color(0xFF588A72),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatTile(
+                  label: 'Hari ini',
+                  value: stats['today'] ?? 0,
+                  color: const Color(0xFFB88952),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  final String label;
+  final int value;
+  final Color color;
+
+  const _StatTile({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$value',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 22,
+              color: color,
+            ),
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum TaskSort { deadline, priority, title }
+
+class _FilterBar extends StatelessWidget {
+  final String priority;
+  final TaskSort sort;
+  final ValueChanged<String> onPriorityChanged;
+  final ValueChanged<TaskSort> onSortChanged;
+
+  const _FilterBar({
+    required this.priority,
+    required this.sort,
+    required this.onPriorityChanged,
+    required this.onSortChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const priorities = ['Semua', 'Tinggi', 'Sedang', 'Rendah'];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Row(
+        children: [
+          ...priorities.map(
+            (value) => Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(value),
+                selected: priority == value,
+                onSelected: (_) => onPriorityChanged(value),
+              ),
+            ),
+          ),
+          PopupMenuButton<TaskSort>(
+            tooltip: 'Urutkan tugas',
+            onSelected: onSortChanged,
+            itemBuilder:
+                (_) => const [
+                  PopupMenuItem(
+                    value: TaskSort.deadline,
+                    child: Text('Urutkan deadline'),
+                  ),
+                  PopupMenuItem(
+                    value: TaskSort.priority,
+                    child: Text('Urutkan prioritas'),
+                  ),
+                  PopupMenuItem(
+                    value: TaskSort.title,
+                    child: Text('Urutkan judul'),
+                  ),
+                ],
+            child: Chip(
+              avatar: const Icon(Icons.sort, size: 18),
+              label: Text(switch (sort) {
+                TaskSort.deadline => 'Deadline',
+                TaskSort.priority => 'Prioritas',
+                TaskSort.title => 'Judul',
+              }),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
