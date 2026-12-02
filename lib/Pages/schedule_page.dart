@@ -129,7 +129,9 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                 showAgenda: false,
                 monthCellStyle: MonthCellStyle(
                   backgroundColor: scheme.surfaceContainerLow,
-                  todayBackgroundColor: scheme.primaryContainer.withValues(alpha: .45),
+                  todayBackgroundColor: scheme.primaryContainer.withValues(
+                    alpha: .45,
+                  ),
                   leadingDatesBackgroundColor: scheme.surfaceContainerLow,
                   trailingDatesBackgroundColor: scheme.surfaceContainerLow,
                 ),
@@ -155,7 +157,9 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
               ),
               selectionDecoration: BoxDecoration(
                 color: scheme.primaryContainer.withValues(alpha: .45),
-                border: Border.all(color: scheme.primary.withValues(alpha: .45)),
+                border: Border.all(
+                  color: scheme.primary.withValues(alpha: .45),
+                ),
                 borderRadius: BorderRadius.circular(10.r),
               ),
               todayHighlightColor: scheme.primary,
@@ -230,15 +234,24 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
 
                 return Container(
                       decoration: BoxDecoration(
-                        color: isSelected
-                            ? scheme.primaryContainer.withValues(alpha: .58)
-                            : isToday
+                        color:
+                            isSelected
+                                ? scheme.primaryContainer.withValues(alpha: .58)
+                                : isToday
                                 ? scheme.primaryContainer.withValues(alpha: .24)
                                 : Colors.transparent,
                         border:
                             isSelected
-                                ? Border.all(color: scheme.primary.withValues(alpha: .55), width: 1.2)
-                                : Border.all(color: scheme.outlineVariant.withValues(alpha: .55), width: 0.5),
+                                ? Border.all(
+                                  color: scheme.primary.withValues(alpha: .55),
+                                  width: 1.2,
+                                )
+                                : Border.all(
+                                  color: scheme.outlineVariant.withValues(
+                                    alpha: .55,
+                                  ),
+                                  width: 0.5,
+                                ),
                         borderRadius:
                             isSelected ? BorderRadius.circular(4.r) : null,
                       ),
@@ -262,11 +275,13 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                                           ? (isSelected
                                               ? Theme.of(
                                                 context,
-                                                ).colorScheme.primary
+                                              ).colorScheme.primary
                                               : Theme.of(
                                                 context,
                                               ).colorScheme.onSurface)
-                                          : scheme.onSurfaceVariant.withValues(alpha: .45),
+                                          : scheme.onSurfaceVariant.withValues(
+                                            alpha: .45,
+                                          ),
                                 ),
                                 overflow: TextOverflow.clip,
                               ),
@@ -370,11 +385,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                 ),
                 child: Row(
                   children: [
-                    Icon(
-                          Icons.schedule,
-                          color: scheme.primary,
-                          size: 20.sp,
-                        )
+                    Icon(Icons.schedule, color: scheme.primary, size: 20.sp)
                         .animate()
                         .fadeIn(duration: 400.ms)
                         .rotate(duration: 600.ms, delay: 200.ms),
@@ -556,7 +567,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                   },
                   child: const Text(
                     'Hapus',
-                    style: TextStyle(color: const Color(0xFFB96C72)),
+                    style: TextStyle(color: Color(0xFFB96C72)),
                   ),
                 )
                 .animate()
@@ -620,7 +631,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
               style: TextStyle(
                 fontSize: 18.sp,
                 fontWeight: FontWeight.bold,
-                 color: scheme.onSurface,
+                color: scheme.onSurface,
               ),
             )
             .animate()
@@ -629,10 +640,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
             .then(),
         Text(
               label,
-              style: TextStyle(
-                fontSize: 10.sp,
-                 color: scheme.onSurfaceVariant,
-              ),
+              style: TextStyle(fontSize: 10.sp, color: scheme.onSurfaceVariant),
             )
             .animate()
             .fadeIn(duration: 600.ms, delay: 400.ms)

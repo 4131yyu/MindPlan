@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:project_application_uas/utility/notification.dart';
-import 'dart:typed_data';
 import '../utility/task_data.dart';
 import '../utility/user_session.dart';
 import '../utility/user_data.dart';
@@ -55,32 +54,6 @@ class _ProfilePageState extends State<ProfilePage>
   late FocusNode _locationFocus;
 
   // Daftar kota/lokasi yang tersedia
-  final List<String> _availableLocations = [
-    'Mataram, Indonesia',
-    'Jakarta, Indonesia',
-    'Surabaya, Indonesia',
-    'Bandung, Indonesia',
-    'Medan, Indonesia',
-    'Semarang, Indonesia',
-    'Makassar, Indonesia',
-    'Palembang, Indonesia',
-    'Denpasar, Indonesia',
-    'Yogyakarta, Indonesia',
-    'Malang, Indonesia',
-    'Solo, Indonesia',
-    'Balikpapan, Indonesia',
-    'Pontianak, Indonesia',
-    'Banjarmasin, Indonesia',
-    'Pekanbaru, Indonesia',
-    'Batam, Indonesia',
-    'Manado, Indonesia',
-    'Ambon, Indonesia',
-    'Jayapura, Indonesia',
-    'Lombok, Indonesia',
-    'Flores, Indonesia',
-    'Kupang, Indonesia',
-    'Lokasi Lainnya...',
-  ];
 
   @override
   void initState() {
@@ -553,84 +526,6 @@ class _ProfilePageState extends State<ProfilePage>
   //   FocusScope.of(context).requestFocus(nextFocus);
   // }
 
-  // Fungsi untuk memilih lokasi
-  void _showLocationPicker() {
-    showDialog(
-      barrierDismissible: false,
-      context: context,
-      builder:
-          (context) => AlertDialog(
-            title: const Text('Pilih Lokasi'),
-            content: SizedBox(
-              width: double.maxFinite,
-              height: 400.h,
-              child: Column(
-                children: [
-                  // Search field
-                  TextField(
-                    controller: _locationController,
-                    decoration: const InputDecoration(
-                      labelText: 'Cari atau tulis lokasi',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
-                    ),
-                    onChanged: (value) {
-                      // Optional: implement search filtering
-                    },
-                  ),
-                  SizedBox(height: 16.h),
-                  // List of predefined locations
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: _availableLocations.length,
-                      itemBuilder: (context, index) {
-                        final location = _availableLocations[index];
-                        return ListTile(
-                          leading: Icon(
-                            location == 'Lokasi Lainnya...'
-                                ? Icons.edit_location
-                                : Icons.location_on,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          title: Text(location),
-                          onTap: () {
-                            if (location == 'Lokasi Lainnya...') {
-                              // Allow custom location input
-                              Navigator.pop(context);
-                              return;
-                            }
-                            setState(() {
-                              _locationController.text = location;
-                              userLocation = location;
-                            });
-                            Navigator.pop(context);
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  setState(() {
-                    userLocation = _locationController.text.trim();
-                  });
-                  Navigator.pop(context);
-                },
-                child: const Text('Simpan'),
-              ),
-            ],
-          ),
-    );
-  }
-
   // Fungsi untuk memilih gambar dari kamera
   Future<void> _pickImageFromCamera() async {
     try {
@@ -668,6 +563,7 @@ class _ProfilePageState extends State<ProfilePage>
       //     backgroundColor: const Color(0xFFB96C72),
       //   ),
       // );
+      if (!mounted) return;
       NotificationHelper.showError(
         context: context,
         message: 'Gagal mengambil foto dari kamera',
@@ -712,6 +608,7 @@ class _ProfilePageState extends State<ProfilePage>
       //     backgroundColor: const Color(0xFFB96C72),
       //   ),
       // );
+      if (!mounted) return;
       NotificationHelper.showError(
         context: context,
         message: 'Gagal memilih foto dari galeri',
@@ -909,10 +806,7 @@ class _ProfilePageState extends State<ProfilePage>
                 ),
                 if (_profileImage != null)
                   ListTile(
-                    leading: const Icon(
-                      Icons.delete,
-                      color: const Color(0xFFB96C72),
-                    ),
+                    leading: const Icon(Icons.delete, color: Color(0xFFB96C72)),
                     title: const Text('Hapus Foto Profil'),
                     onTap: () {
                       Navigator.pop(context);

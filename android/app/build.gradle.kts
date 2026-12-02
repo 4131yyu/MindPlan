@@ -35,6 +35,10 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // Keep Firebase Auth/Firestore consumer rules out of the R8 path
+            // until an app-specific optimized release is explicitly configured.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

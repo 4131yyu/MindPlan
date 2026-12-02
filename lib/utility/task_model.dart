@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 const String taskRemindersEnabledPreferenceKey = 'mindplan.reminders.enabled';
 
 class Subtask {
@@ -357,9 +355,12 @@ class Task {
     return hash == 0 ? 1 : hash;
   }
 
-  DateTime? get effectiveReminderAt => effectiveReminderMinutesBefore == null
-      ? reminderAt
-      : deadline.subtract(Duration(minutes: effectiveReminderMinutesBefore!));
+  DateTime? get effectiveReminderAt =>
+      effectiveReminderMinutesBefore == null
+          ? reminderAt
+          : deadline.subtract(
+            Duration(minutes: effectiveReminderMinutesBefore!),
+          );
 
   bool isToday() {
     try {
@@ -477,9 +478,13 @@ class Task {
       reminderAt: reminderAt ?? this.reminderAt,
       taskType: taskType ?? this.taskType,
       reminderOffsetMinutes:
-          reminderOffsetMinutes ?? reminderMinutesBefore ?? this.reminderOffsetMinutes,
+          reminderOffsetMinutes ??
+          reminderMinutesBefore ??
+          this.reminderOffsetMinutes,
       reminderMinutesBefore:
-          reminderMinutesBefore ?? reminderOffsetMinutes ?? this.reminderMinutesBefore,
+          reminderMinutesBefore ??
+          reminderOffsetMinutes ??
+          this.reminderMinutesBefore,
       notesOrLink: notesOrLink ?? this.notesOrLink,
     );
   }
@@ -525,7 +530,8 @@ class Task {
       deadline: deadline,
       priority: json['priority']?.toString() ?? 'Sedang',
       category: json['category']?.toString() ?? 'Lainnya',
-      courseName: json['courseName']?.toString() ?? json['category']?.toString(),
+      courseName:
+          json['courseName']?.toString() ?? json['category']?.toString(),
       imageBase64: json['imageBase64']?.toString(),
       imageBase64List:
           json['imageBase64List'] is List

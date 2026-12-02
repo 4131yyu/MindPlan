@@ -10,6 +10,7 @@ import 'task_model.dart';
 import 'user_session.dart';
 
 const _tasksStorageKey = 'mindplan.tasks.v1';
+const maxTaskImageBase64Bytes = 700 * 1024;
 
 final List<Task> globalTasks = [];
 final ValueNotifier<int> taskDataRevision = ValueNotifier<int>(0);
@@ -224,6 +225,10 @@ Future<void> _writeTaskToCloud(Task task) async {
       uid != UserSession.instance.userId) {
     return;
   }
+  if (!isTaskImagePayloadWithinFirestoreLimit(task)) {
+    debugPrint('Lampiran tugas ${task.id} melebihi batas payload Firestore.');
+    return;
+  }
   try {
     await FirebaseFirestore.instance
         .collection('users')
@@ -234,6 +239,18 @@ Future<void> _writeTaskToCloud(Task task) async {
   } catch (error) {
     debugPrint('Gagal menyinkronkan tugas ${task.id}: $error');
   }
+}
+
+int taskImageBase64PayloadBytes(Iterable<String> images) =>
+    images.fold<int>(0, (total, image) => total + image.length);
+
+bool isTaskImagePayloadWithinFirestoreLimit(Task task) {
+  var size = taskImageBase64PayloadBytes(task.imageBase64List);
+  final legacyImage = task.imageBase64;
+  if (legacyImage != null && !task.imageBase64List.contains(legacyImage)) {
+    size += legacyImage.length;
+  }
+  return size <= maxTaskImageBase64Bytes;
 }
 
 Future<void> _deleteTaskFromCloud(String uid, String taskId) async {
@@ -297,6 +314,7 @@ bool addTask(Task task) {
   if (!_storageInitialized ||
       _activeUserId.isEmpty ||
       !ownedTask.isValid() ||
+      !isTaskImagePayloadWithinFirestoreLimit(ownedTask) ||
       ownedTask.userId != _activeUserId ||
       globalTasks.any((item) => item.id == ownedTask.id)) {
     return false;
@@ -315,7 +333,12 @@ bool updateTask(String taskId, Task updatedTask) {
   final index = globalTasks.indexWhere(
     (task) => task.id == taskId && task.userId == _activeUserId,
   );
-  if (taskId.isEmpty || index == -1 || !updatedTask.isValid()) return false;
+  if (taskId.isEmpty ||
+      index == -1 ||
+      !updatedTask.isValid() ||
+      !isTaskImagePayloadWithinFirestoreLimit(updatedTask)) {
+    return false;
+  }
 
   globalTasks[index] =
       updatedTask.userId == _activeUserId

@@ -170,7 +170,7 @@ class _CategoryPageState extends State<CategoryPage> {
                   onPressed: () => _removeCategory(category),
                   icon: const Icon(
                     Icons.delete_outline,
-                    color: const Color(0xFFB96C72),
+                    color: Color(0xFFB96C72),
                   ),
                 ),
       ),

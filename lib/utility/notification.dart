@@ -2,12 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 // Enum untuk tipe notifikasi
-enum NotificationType {
-  success,
-  error,
-  warning,
-  info,
-}
+enum NotificationType { success, error, warning, info }
 
 // Custom Notification Widget
 class CustomNotification {
@@ -27,23 +22,24 @@ class CustomNotification {
     late OverlayEntry overlayEntry;
 
     overlayEntry = OverlayEntry(
-      builder: (context) => CustomNotificationWidget(
-        message: message,
-        type: type,
-        title: title,
-        actionLabel: actionLabel,
-        onAction: onAction,
-        onDismiss: () async {
-          if (overlayEntry.mounted) {
-            // Tunggu animasi selesai sebelum remove
-            await Future.delayed(const Duration(milliseconds: 400));
-            if (overlayEntry.mounted) {
-              overlayEntry.remove();
-            }
-            if (identical(_activeEntry, overlayEntry)) _activeEntry = null;
-          }
-        },
-      ),
+      builder:
+          (context) => CustomNotificationWidget(
+            message: message,
+            type: type,
+            title: title,
+            actionLabel: actionLabel,
+            onAction: onAction,
+            onDismiss: () async {
+              if (overlayEntry.mounted) {
+                // Tunggu animasi selesai sebelum remove
+                await Future.delayed(const Duration(milliseconds: 400));
+                if (overlayEntry.mounted) {
+                  overlayEntry.remove();
+                }
+                if (identical(_activeEntry, overlayEntry)) _activeEntry = null;
+              }
+            },
+          ),
     );
 
     overlay.insert(overlayEntry);
@@ -82,7 +78,8 @@ class CustomNotificationWidget extends StatefulWidget {
   });
 
   @override
-  State<CustomNotificationWidget> createState() => _CustomNotificationWidgetState();
+  State<CustomNotificationWidget> createState() =>
+      _CustomNotificationWidgetState();
 }
 
 class _CustomNotificationWidgetState extends State<CustomNotificationWidget>
@@ -104,26 +101,17 @@ class _CustomNotificationWidgetState extends State<CustomNotificationWidget>
     _slideAnimation = Tween<double>(
       begin: -1.0,
       end: 0.0,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.elasticOut,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
 
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeInOut,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
 
     _scaleAnimation = Tween<double>(
       begin: 0.8,
       end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.bounceOut,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.bounceOut));
 
     _controller.forward();
   }
@@ -137,7 +125,7 @@ class _CustomNotificationWidgetState extends State<CustomNotificationWidget>
   // Method untuk animasi dismiss
   void _dismissWithAnimation() {
     if (_isDismissing) return;
-    
+
     setState(() {
       _isDismissing = true;
     });
@@ -189,9 +177,8 @@ class _CustomNotificationWidgetState extends State<CustomNotificationWidget>
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final horizontalInset = media.size.width >= 600
-        ? (media.size.width - 560) / 2
-        : 16.0;
+    final horizontalInset =
+        media.size.width >= 600 ? (media.size.width - 560) / 2 : 16.0;
     final belowHeader = media.size.height >= 500 ? 56.h : 8.h;
     return Positioned(
       top: media.padding.top + kToolbarHeight + belowHeader,
@@ -236,7 +223,9 @@ class _CustomNotificationWidgetState extends State<CustomNotificationWidget>
                               child: Container(
                                 padding: EdgeInsets.all(8.w),
                                 decoration: BoxDecoration(
-                                  color: config.iconColor.withValues(alpha: .12),
+                                  color: config.iconColor.withValues(
+                                    alpha: .12,
+                                  ),
                                   borderRadius: BorderRadius.circular(8.r),
                                 ),
                                 child: Icon(
@@ -278,7 +267,8 @@ class _CustomNotificationWidgetState extends State<CustomNotificationWidget>
                           ),
                         ),
                         // Close button dengan hover effect
-                        if (widget.actionLabel != null && widget.onAction != null)
+                        if (widget.actionLabel != null &&
+                            widget.onAction != null)
                           TextButton(
                             onPressed: () {
                               widget.onAction!.call();
@@ -292,7 +282,10 @@ class _CustomNotificationWidgetState extends State<CustomNotificationWidget>
                             child: Text(
                               widget.actionLabel!,
                               maxLines: 1,
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11.sp),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11.sp,
+                              ),
                             ),
                           ),
                         GestureDetector(
@@ -335,17 +328,18 @@ class FloatingSuccessNotification {
     late OverlayEntry overlayEntry;
 
     overlayEntry = OverlayEntry(
-      builder: (context) => FloatingSuccessWidget(
-        message: message,
-        onDismiss: () async {
-          if (overlayEntry.mounted) {
-            await Future.delayed(const Duration(milliseconds: 300));
-            if (overlayEntry.mounted) {
-              overlayEntry.remove();
-            }
-          }
-        },
-      ),
+      builder:
+          (context) => FloatingSuccessWidget(
+            message: message,
+            onDismiss: () async {
+              if (overlayEntry.mounted) {
+                await Future.delayed(const Duration(milliseconds: 300));
+                if (overlayEntry.mounted) {
+                  overlayEntry.remove();
+                }
+              }
+            },
+          ),
     );
 
     overlay.insert(overlayEntry);
@@ -399,18 +393,11 @@ class _FloatingSuccessWidgetState extends State<FloatingSuccessWidget>
     _scaleAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.elasticOut,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
 
-    _pulseAnimation = Tween<double>(
-      begin: 1.0,
-      end: 1.1,
-    ).animate(CurvedAnimation(
-      parent: _pulseController,
-      curve: Curves.easeInOut,
-    ));
+    _pulseAnimation = Tween<double>(begin: 1.0, end: 1.1).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
 
     _controller.forward();
     _pulseController.repeat(reverse: true);
@@ -425,7 +412,7 @@ class _FloatingSuccessWidgetState extends State<FloatingSuccessWidget>
 
   void _dismissWithAnimation() {
     if (_isDismissing) return;
-    
+
     setState(() {
       _isDismissing = true;
     });
@@ -445,27 +432,23 @@ class _FloatingSuccessWidgetState extends State<FloatingSuccessWidget>
         animation: Listenable.merge([_controller, _pulseController]),
         builder: (context, child) {
           return Transform.scale(
-            scale: _scaleAnimation.value * (_isDismissing ? 1.0 : _pulseAnimation.value),
+            scale:
+                _scaleAnimation.value *
+                (_isDismissing ? 1.0 : _pulseAnimation.value),
             child: GestureDetector(
               onTap: _dismissWithAnimation,
               child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 20.w,
-                  vertical: 12.h,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 12.h),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF10B981),
-                      Color(0xFF059669),
-                    ],
+                    colors: [Color(0xFF10B981), Color(0xFF059669)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(25.r),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF10B981).withOpacity(0.4),
+                      color: const Color(0xFF10B981).withValues(alpha: 0.4),
                       blurRadius: 15,
                       offset: const Offset(0, 5),
                     ),
@@ -474,11 +457,7 @@ class _FloatingSuccessWidgetState extends State<FloatingSuccessWidget>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.check_circle,
-                      color: Colors.white,
-                      size: 20.sp,
-                    ),
+                    Icon(Icons.check_circle, color: Colors.white, size: 20.sp),
                     SizedBox(width: 8.w),
                     Text(
                       widget.message,
@@ -512,19 +491,20 @@ class BottomSheetNotification {
     late OverlayEntry overlayEntry;
 
     overlayEntry = OverlayEntry(
-      builder: (context) => BottomSheetNotificationWidget(
-        title: title,
-        message: message,
-        type: type,
-        onDismiss: () async {
-          if (overlayEntry.mounted) {
-            await Future.delayed(const Duration(milliseconds: 400));
-            if (overlayEntry.mounted) {
-              overlayEntry.remove();
-            }
-          }
-        },
-      ),
+      builder:
+          (context) => BottomSheetNotificationWidget(
+            title: title,
+            message: message,
+            type: type,
+            onDismiss: () async {
+              if (overlayEntry.mounted) {
+                await Future.delayed(const Duration(milliseconds: 400));
+                if (overlayEntry.mounted) {
+                  overlayEntry.remove();
+                }
+              }
+            },
+          ),
     );
 
     overlay.insert(overlayEntry);
@@ -555,10 +535,12 @@ class BottomSheetNotificationWidget extends StatefulWidget {
   });
 
   @override
-  State<BottomSheetNotificationWidget> createState() => _BottomSheetNotificationWidgetState();
+  State<BottomSheetNotificationWidget> createState() =>
+      _BottomSheetNotificationWidgetState();
 }
 
-class _BottomSheetNotificationWidgetState extends State<BottomSheetNotificationWidget>
+class _BottomSheetNotificationWidgetState
+    extends State<BottomSheetNotificationWidget>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<Offset> _slideAnimation;
@@ -575,10 +557,7 @@ class _BottomSheetNotificationWidgetState extends State<BottomSheetNotificationW
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0.0, 1.0),
       end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
     _controller.forward();
   }
@@ -591,7 +570,7 @@ class _BottomSheetNotificationWidgetState extends State<BottomSheetNotificationW
 
   void _dismissWithAnimation() {
     if (_isDismissing) return;
-    
+
     setState(() {
       _isDismissing = true;
     });
@@ -609,7 +588,7 @@ class _BottomSheetNotificationWidgetState extends State<BottomSheetNotificationW
           iconColor: const Color(0xFF10B981),
           textColor: Colors.black87,
           icon: Icons.check_circle,
-          shadowColor: Colors.black.withOpacity(0.1),
+          shadowColor: Colors.black.withValues(alpha: 0.1),
         );
       case NotificationType.error:
         return NotificationConfig(
@@ -617,7 +596,7 @@ class _BottomSheetNotificationWidgetState extends State<BottomSheetNotificationW
           iconColor: const Color(0xFFEF4444),
           textColor: Colors.black87,
           icon: Icons.error,
-          shadowColor: Colors.black.withOpacity(0.1),
+          shadowColor: Colors.black.withValues(alpha: 0.1),
         );
       case NotificationType.warning:
         return NotificationConfig(
@@ -625,7 +604,7 @@ class _BottomSheetNotificationWidgetState extends State<BottomSheetNotificationW
           iconColor: const Color(0xFFF59E0B),
           textColor: Colors.black87,
           icon: Icons.warning,
-          shadowColor: Colors.black.withOpacity(0.1),
+          shadowColor: Colors.black.withValues(alpha: 0.1),
         );
       case NotificationType.info:
         return NotificationConfig(
@@ -633,7 +612,7 @@ class _BottomSheetNotificationWidgetState extends State<BottomSheetNotificationW
           iconColor: const Color(0xFF3B82F6),
           textColor: Colors.black87,
           icon: Icons.info,
-          shadowColor: Colors.black.withOpacity(0.1),
+          shadowColor: Colors.black.withValues(alpha: 0.1),
         );
     }
   }
@@ -670,7 +649,7 @@ class _BottomSheetNotificationWidgetState extends State<BottomSheetNotificationW
                     Container(
                       padding: EdgeInsets.all(8.w),
                       decoration: BoxDecoration(
-                        color: config.iconColor.withOpacity(0.1),
+                        color: config.iconColor.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8.r),
                       ),
                       child: Icon(
@@ -697,7 +676,7 @@ class _BottomSheetNotificationWidgetState extends State<BottomSheetNotificationW
                             widget.message,
                             style: TextStyle(
                               fontSize: 14.sp,
-                              color: config.textColor.withOpacity(0.7),
+                              color: config.textColor.withValues(alpha: 0.7),
                             ),
                           ),
                         ],
@@ -708,7 +687,7 @@ class _BottomSheetNotificationWidgetState extends State<BottomSheetNotificationW
                       child: Container(
                         padding: EdgeInsets.all(4.w),
                         decoration: BoxDecoration(
-                          color: Colors.grey.withOpacity(0.1),
+                          color: Colors.grey.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(4.r),
                         ),
                         child: Icon(

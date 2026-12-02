@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:project_application_uas/utility/notification.dart';
@@ -189,7 +188,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                 ),
                 child: const Text(
                   'Hapus',
-                  style: TextStyle(color: const Color(0xFFCFD5DF)),
+                  style: TextStyle(color: Color(0xFFCFD5DF)),
                 ),
               ),
             ],
@@ -233,7 +232,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     for (final image in encoded) {
       try {
         images.add(base64Decode(image));
-      } on FormatException {}
+      } on FormatException {
+        continue;
+      }
     }
     return images;
   }
@@ -271,7 +272,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             tooltip: 'Edit Tugas',
           ),
           IconButton(
-            icon: const Icon(Icons.delete, color: const Color(0xFFB96C72)),
+            icon: const Icon(Icons.delete, color: Color(0xFFB96C72)),
             onPressed: _deleteTask,
             tooltip: 'Hapus Tugas',
           ),

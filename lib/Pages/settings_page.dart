@@ -78,7 +78,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final isLoggedIn = UserSession.instance.isLoggedIn;
-    
+
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -99,9 +99,9 @@ class _SettingsPageState extends State<SettingsPage> {
         children: [
           Text(
             'Personalisasi aplikasi',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           const Text('Atur tampilan MindPlan agar nyaman dipakai setiap hari.'),
@@ -110,27 +110,35 @@ class _SettingsPageState extends State<SettingsPage> {
             clipBehavior: Clip.antiAlias,
             child: ValueListenableBuilder<ThemeMode>(
               valueListenable: AppSettings.themeMode,
-              builder: (context, currentMode, _) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const ListTile(
-                    leading: Icon(Icons.palette_outlined),
-                    title: Text('Tampilan'),
-                    subtitle: Text('Pilih tema yang paling nyaman untukmu'),
+              builder:
+                  (context, currentMode, _) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const ListTile(
+                        leading: Icon(Icons.palette_outlined),
+                        title: Text('Tampilan'),
+                        subtitle: Text('Pilih tema yang paling nyaman untukmu'),
+                      ),
+                      RadioGroup<ThemeMode>(
+                        groupValue: currentMode,
+                        onChanged: (value) {
+                          if (value != null) AppSettings.setThemeMode(value);
+                        },
+                        child: Column(
+                          children:
+                              ThemeMode.values
+                                  .map(
+                                    (mode) => RadioListTile<ThemeMode>(
+                                      value: mode,
+                                      title: Text(_label(mode)),
+                                      secondary: Icon(_icon(mode)),
+                                    ),
+                                  )
+                                  .toList(),
+                        ),
+                      ),
+                    ],
                   ),
-                  ...ThemeMode.values.map(
-                    (mode) => RadioListTile<ThemeMode>(
-                      value: mode,
-                      groupValue: currentMode,
-                      onChanged: (value) {
-                        if (value != null) AppSettings.setThemeMode(value);
-                      },
-                      title: Text(_label(mode)),
-                      secondary: Icon(_icon(mode)),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -140,9 +148,8 @@ class _SettingsPageState extends State<SettingsPage> {
               children: [
                 SwitchListTile.adaptive(
                   value: _taskRemindersEnabled,
-                  onChanged: _isUpdatingReminders
-                      ? null
-                      : _setTaskRemindersEnabled,
+                  onChanged:
+                      _isUpdatingReminders ? null : _setTaskRemindersEnabled,
                   secondary: Icon(
                     Icons.notifications_active_outlined,
                     color: Theme.of(context).colorScheme.primary,
@@ -182,16 +189,18 @@ class _SettingsPageState extends State<SettingsPage> {
                 fit: BoxFit.contain,
               ),
               title: const Text('Tentang MindPlan'),
-              subtitle: const Text('To-do list untuk mengatur tugas dan progres belajarmu.'),
+              subtitle: const Text(
+                'To-do list untuk mengatur tugas dan progres belajarmu.',
+              ),
             ),
           ),
           const SizedBox(height: 24),
           // Account section
           Text(
             'Akun',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           const Text('Kelola akun dan sesi login Anda.'),
@@ -204,7 +213,9 @@ class _SettingsPageState extends State<SettingsPage> {
                   ListTile(
                     leading: const Icon(Icons.login_outlined),
                     title: const Text('Masuk / Daftar'),
-                    subtitle: const Text('Masuk untuk menyimpan data dan sinkronisasi'),
+                    subtitle: const Text(
+                      'Masuk untuk menyimpan data dan sinkronisasi',
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _navigateToLogin(context),
                   ),
@@ -221,15 +232,21 @@ class _SettingsPageState extends State<SettingsPage> {
                     leading: CircleAvatar(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       child: Text(
-                        UserSession.instance.currentFullName.isNotEmpty 
-                            ? UserSession.instance.currentFullName[0].toUpperCase()
+                        UserSession.instance.currentFullName.isNotEmpty
+                            ? UserSession.instance.currentFullName[0]
+                                .toUpperCase()
                             : 'U',
-                        style: const TextStyle(color: const Color(0xFFCFD5DF), fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Color(0xFFCFD5DF),
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                    title: Text(UserSession.instance.currentFullName.isNotEmpty 
-                        ? UserSession.instance.currentFullName 
-                        : 'Pengguna'),
+                    title: Text(
+                      UserSession.instance.currentFullName.isNotEmpty
+                          ? UserSession.instance.currentFullName
+                          : 'Pengguna',
+                    ),
                     subtitle: Text(
                       [
                         if (UserSession.instance.currentUsername.isNotEmpty)
@@ -243,8 +260,11 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.logout, color: const Color(0xFFB96C72)),
-                    title: const Text('Keluar', style: TextStyle(color: const Color(0xFFB96C72))),
+                    leading: const Icon(Icons.logout, color: Color(0xFFB96C72)),
+                    title: const Text(
+                      'Keluar',
+                      style: TextStyle(color: Color(0xFFB96C72)),
+                    ),
                     subtitle: const Text('Keluar dari akun Anda'),
                     onTap: () => _showLogoutConfirmation(context),
                   ),
@@ -268,56 +288,68 @@ class _SettingsPageState extends State<SettingsPage> {
   void _showProfileDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Profil Pengguna'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Nama: ${UserSession.instance.currentFullName}'),
-            const SizedBox(height: 8),
-            Text('Username: @${UserSession.instance.currentUsername}'),
-            const SizedBox(height: 8),
-            Text('Email: ${UserSession.instance.currentEmail.isNotEmpty ? UserSession.instance.currentEmail : 'Belum diatur'}'),
-            const SizedBox(height: 8),
-            Text('Peran / Profesi: ${UserSession.instance.profession.isNotEmpty ? UserSession.instance.profession : 'Belum diatur'}'),
-            const SizedBox(height: 8),
-            Text('Bio: ${UserSession.instance.currentBio.isNotEmpty ? UserSession.instance.currentBio : 'Belum diatur'}'),
-            const SizedBox(height: 8),
-            Text('Lokasi: ${UserSession.instance.currentLocation.isNotEmpty ? UserSession.instance.currentLocation : 'Belum diatur'}'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Tutup'),
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Profil Pengguna'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Nama: ${UserSession.instance.currentFullName}'),
+                const SizedBox(height: 8),
+                Text('Username: @${UserSession.instance.currentUsername}'),
+                const SizedBox(height: 8),
+                Text(
+                  'Email: ${UserSession.instance.currentEmail.isNotEmpty ? UserSession.instance.currentEmail : 'Belum diatur'}',
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Peran / Profesi: ${UserSession.instance.profession.isNotEmpty ? UserSession.instance.profession : 'Belum diatur'}',
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Bio: ${UserSession.instance.currentBio.isNotEmpty ? UserSession.instance.currentBio : 'Belum diatur'}',
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Lokasi: ${UserSession.instance.currentLocation.isNotEmpty ? UserSession.instance.currentLocation : 'Belum diatur'}',
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Tutup'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
   void _showLogoutConfirmation(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Konfirmasi Keluar'),
-        content: const Text('Apakah Anda yakin ingin keluar dari akun?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Konfirmasi Keluar'),
+            content: const Text('Apakah Anda yakin ingin keluar dari akun?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFB96C72),
+                ),
+                onPressed: () async {
+                  Navigator.pop(context);
+                  await _performLogout(context);
+                },
+                child: const Text('Keluar'),
+              ),
+            ],
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB96C72)),
-            onPressed: () async {
-              Navigator.pop(context);
-              await _performLogout(context);
-            },
-            child: const Text('Keluar'),
-          ),
-        ],
-      ),
     );
   }
 

@@ -59,12 +59,16 @@ class _EditTaskPageState extends State<EditTaskPage> {
     for (final encodedImage in widget.task.imageBase64List) {
       try {
         _images.add(base64Decode(encodedImage));
-      } on FormatException {}
+      } on FormatException {
+        continue;
+      }
     }
     if (_images.isEmpty && widget.task.imageBase64 != null) {
       try {
         _images = [base64Decode(widget.task.imageBase64!)];
-      } on FormatException {}
+      } on FormatException {
+        _images.clear();
+      }
     }
   }
 
@@ -154,6 +158,15 @@ class _EditTaskPageState extends State<EditTaskPage> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    final encodedImages = _images.map(base64Encode).toList();
+    if (taskImageBase64PayloadBytes(encodedImages) > maxTaskImageBase64Bytes) {
+      NotificationHelper.showError(
+        context: context,
+        message:
+            'Total ukuran lampiran terlalu besar. Maksimal sekitar 700 KB per tugas. Hapus atau perkecil beberapa gambar lalu coba lagi.',
+      );
+      return;
+    }
     final updatedTask = Task.safe(
       id: widget.task.id,
       userId:
@@ -173,7 +186,7 @@ class _EditTaskPageState extends State<EditTaskPage> {
       taskType: _taskType,
       reminderMinutesBefore: _reminderMinutesBefore,
       subtasks: _subtasks,
-      imageBase64List: _images.map(base64Encode).toList(),
+      imageBase64List: encodedImages,
       createdAt: widget.task.createdAt,
       completedAt: widget.task.completedAt,
       isDone: widget.task.isDone,
@@ -286,7 +299,7 @@ class _EditTaskPageState extends State<EditTaskPage> {
                         const SizedBox(height: 12),
                         _label('Kategori'),
                         DropdownButtonFormField<String>(
-                          value: _category,
+                          initialValue: _category,
                           isExpanded: true,
                           items:
                               taskCategories
