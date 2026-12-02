@@ -90,6 +90,12 @@ class _ProfilePageState extends State<ProfilePage>
     _initializeControllers();
     _initializeFocusNodes();
     _startAnimations();
+    taskDataRevision.addListener(_refreshProductivityStats);
+  }
+
+  void _refreshProductivityStats() {
+    if (!mounted) return;
+    setState(() => _profileTaskStats = getTaskStatistics());
   }
 
   void _initializeAnimations() {
@@ -214,6 +220,7 @@ class _ProfilePageState extends State<ProfilePage>
 
   @override
   void dispose() {
+    taskDataRevision.removeListener(_refreshProductivityStats);
     _fadeAnimationController.dispose();
     _slideAnimationController.dispose();
     _scaleAnimationController.dispose();
@@ -328,7 +335,10 @@ class _ProfilePageState extends State<ProfilePage>
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: scheme.surfaceContainerHighest,
-                  border: Border.all(color: scheme.primary.withValues(alpha: .25), width: 2),
+                  border: Border.all(
+                    color: scheme.primary.withValues(alpha: .25),
+                    width: 2,
+                  ),
                   image:
                       _profileImage != null
                           ? DecorationImage(
@@ -342,7 +352,9 @@ class _ProfilePageState extends State<ProfilePage>
                     if (_profileImage == null)
                       Center(
                         child: Text(
-                          userName.trim().isEmpty ? 'U' : userName.trim().substring(0, 1).toUpperCase(),
+                          userName.trim().isEmpty
+                              ? 'U'
+                              : userName.trim().substring(0, 1).toUpperCase(),
                           style: TextStyle(
                             color: scheme.primary,
                             fontWeight: FontWeight.w700,
@@ -402,13 +414,20 @@ class _ProfilePageState extends State<ProfilePage>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.alternate_email_rounded, color: scheme.primary, size: 16.sp),
+                  Icon(
+                    Icons.alternate_email_rounded,
+                    color: scheme.primary,
+                    size: 16.sp,
+                  ),
                   SizedBox(width: 6.w),
                   Flexible(
                     child: SelectableText(
                       userHandle,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12.sp, color: scheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -438,7 +457,9 @@ class _ProfilePageState extends State<ProfilePage>
             style: OutlinedButton.styleFrom(
               foregroundColor: scheme.primary,
               side: BorderSide(color: scheme.primary.withValues(alpha: .35)),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12.r),
+              ),
               padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 11.h),
             ),
           ),
@@ -720,7 +741,8 @@ class _ProfilePageState extends State<ProfilePage>
     showDialog(
       barrierDismissible: false,
       context: context,
-      builder: (context) => AlertDialog(
+      builder:
+          (context) => AlertDialog(
             title: const Text('Edit profil'),
             content: SingleChildScrollView(
               child: Column(
@@ -887,7 +909,10 @@ class _ProfilePageState extends State<ProfilePage>
                 ),
                 if (_profileImage != null)
                   ListTile(
-                    leading: const Icon(Icons.delete, color: const Color(0xFFB96C72)),
+                    leading: const Icon(
+                      Icons.delete,
+                      color: const Color(0xFFB96C72),
+                    ),
                     title: const Text('Hapus Foto Profil'),
                     onTap: () {
                       Navigator.pop(context);
@@ -918,9 +943,9 @@ class _ProfilePageState extends State<ProfilePage>
               child: const Text('Batal'),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 Navigator.of(context).pop();
-                _performLogout();
+                await _performLogout();
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.errorContainer,
@@ -934,9 +959,10 @@ class _ProfilePageState extends State<ProfilePage>
     );
   }
 
-  void _performLogout() {
+  Future<void> _performLogout() async {
     // Clear session data
-    UserSession.instance.logout();
+    await UserSession.instance.logout();
+    if (!mounted) return;
 
     // Navigate to login screen
     Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);

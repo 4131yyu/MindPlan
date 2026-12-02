@@ -1,4 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'category_data.dart';
+import 'task_data.dart';
 import 'user_data.dart';
 
 const _sessionKeys = [
@@ -141,7 +145,8 @@ class UserSession {
   }
 
   // Logout
-  void logout() {
+  Future<void> logout() async {
+    final previousUserId = _userId;
     _currentUsername = null;
     _currentFullName = null;
     _currentEmail = null;
@@ -153,11 +158,17 @@ class UserSession {
     _jurusan = '';
     _profession = '';
     _firstLoginDate = '';
-    SharedPreferences.getInstance().then((prefs) {
-      for (final key in _sessionKeys) {
-        prefs.remove(key);
-      }
-    });
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in _sessionKeys) {
+      await prefs.remove(key);
+    }
+    await clearTaskCacheForUser(previousUserId, removePersisted: true);
+    await clearCategoryCacheForUser(previousUserId, removePersisted: true);
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {
+      // Local session and cache are still cleared if Firebase is unavailable.
+    }
   }
 
   // Check apakah user sudah login

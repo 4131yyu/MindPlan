@@ -13,18 +13,29 @@ import 'Pages/profile_page.dart';
 import 'utility/user_data.dart';
 import 'utility/user_session.dart';
 import 'utility/reminder_service.dart';
+import 'package:firebase_core/firebase_core.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   // SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
+
+  try {
+    await Firebase.initializeApp();
+  } catch (e) {
+    debugPrint('Firebase initialization error: $e');
+  }
+
   await initializeDateFormatting('id_ID', null);
   await initializeTaskStorage();
   await initializeCategoryStorage();
   await initializeUserStorage();
   await UserSession.instance.restore();
+  await bindCurrentUserTaskSync();
+  await bindCurrentUserCategorySync();
   await AppSettings.initialize();
   await ReminderService.instance.init();
+
   runApp(const ProjectApp());
 }
 
@@ -40,20 +51,21 @@ class ProjectApp extends StatelessWidget {
       builder: (context, child) {
         return ValueListenableBuilder<ThemeMode>(
           valueListenable: AppSettings.themeMode,
-          builder: (context, mode, _) => MaterialApp(
-            home: const SplashScreen(),
-            themeMode: mode,
-            theme: _theme(Brightness.light),
-            darkTheme: _theme(Brightness.dark),
-            debugShowCheckedModeBanner: false,
-            title: 'MindPlan',
-            routes: {
-              '/home': (context) => const MainPage(),
-              '/login': (context) => const LoginScreen(),
-              '/register': (context) => const RegisterScreen(),
-              '/profile': (context) => const ProfilePage(),
-            },
-          ),
+          builder:
+              (context, mode, _) => MaterialApp(
+                home: const SplashScreen(),
+                themeMode: mode,
+                theme: _theme(Brightness.light),
+                darkTheme: _theme(Brightness.dark),
+                debugShowCheckedModeBanner: false,
+                title: 'MindPlan',
+                routes: {
+                  '/home': (context) => const MainPage(),
+                  '/login': (context) => const LoginScreen(),
+                  '/register': (context) => const RegisterScreen(),
+                  '/profile': (context) => const ProfilePage(),
+                },
+              ),
         );
       },
     );
@@ -63,27 +75,19 @@ class ProjectApp extends StatelessWidget {
 ThemeData _theme(Brightness brightness) {
   final isDark = brightness == Brightness.dark;
   final accent = isDark ? const Color(0xFF6C91C2) : const Color(0xFF4A6FA5);
-  final pageBackground = isDark
-      ? const Color(0xFF181A1F)
-      : const Color(0xFFF4F5F7);
-  final cardBackground = isDark
-      ? const Color(0xFF21242B)
-      : const Color(0xFFFCFCFD);
-  final primaryText = isDark
-      ? const Color(0xFFCFD5DF)
-      : const Color(0xFF24292F);
-  final secondaryText = isDark
-      ? const Color(0xFF858E9C)
-      : const Color(0xFF656D76);
-  final borderColor = isDark
-      ? const Color(0xFF2E333D)
-      : const Color(0xFFE1E4E8);
-  final inputBackground = isDark
-      ? const Color(0xFF21242B)
-      : const Color(0xFFFCFCFD);
-  final onAccent = isDark
-      ? const Color(0xFF181A1F)
-      : const Color(0xFFFCFCFD);
+  final pageBackground =
+      isDark ? const Color(0xFF181A1F) : const Color(0xFFF4F5F7);
+  final cardBackground =
+      isDark ? const Color(0xFF21242B) : const Color(0xFFFCFCFD);
+  final primaryText =
+      isDark ? const Color(0xFFCFD5DF) : const Color(0xFF24292F);
+  final secondaryText =
+      isDark ? const Color(0xFF858E9C) : const Color(0xFF656D76);
+  final borderColor =
+      isDark ? const Color(0xFF2E333D) : const Color(0xFFE1E4E8);
+  final inputBackground =
+      isDark ? const Color(0xFF21242B) : const Color(0xFFFCFCFD);
+  final onAccent = isDark ? const Color(0xFF181A1F) : const Color(0xFFFCFCFD);
   final scheme = ColorScheme.fromSeed(
     seedColor: accent,
     brightness: brightness,
@@ -106,10 +110,9 @@ ThemeData _theme(Brightness brightness) {
     brightness: brightness,
     scaffoldBackgroundColor: pageBackground,
     canvasColor: pageBackground,
-    textTheme: ThemeData(brightness: brightness).textTheme.apply(
-      bodyColor: primaryText,
-      displayColor: primaryText,
-    ),
+    textTheme: ThemeData(
+      brightness: brightness,
+    ).textTheme.apply(bodyColor: primaryText, displayColor: primaryText),
     iconTheme: IconThemeData(color: secondaryText),
     appBarTheme: AppBarTheme(
       backgroundColor: pageBackground,

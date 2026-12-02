@@ -310,9 +310,9 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB96C72)),
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
-              _performLogout(context);
+              await _performLogout(context);
             },
             child: const Text('Keluar'),
           ),
@@ -321,8 +321,9 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  void _performLogout(BuildContext context) {
-    UserSession.instance.logout();
+  Future<void> _performLogout(BuildContext context) async {
+    await UserSession.instance.logout();
+    if (!context.mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
   }
 

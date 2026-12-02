@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -35,7 +36,19 @@ class _AddTaskPageState extends State<AddTaskPage> {
   final TextEditingController _subtaskController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    categoryDataRevision.addListener(_handleCategoryDataChanged);
+    unawaited(bindCurrentUserCategorySync());
+  }
+
+  void _handleCategoryDataChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    categoryDataRevision.removeListener(_handleCategoryDataChanged);
     _titleController.dispose();
     _descriptionController.dispose();
     _deadlineController.dispose();
@@ -57,7 +70,7 @@ class _AddTaskPageState extends State<AddTaskPage> {
       initialTime:
           _deadline == null
               ? const TimeOfDay(hour: 23, minute: 59)
-          : TimeOfDay.fromDateTime(_deadline!),
+              : TimeOfDay.fromDateTime(_deadline!),
     );
     if (time == null || !mounted) return;
     final selectedDeadline = DateTime(
@@ -139,9 +152,10 @@ class _AddTaskPageState extends State<AddTaskPage> {
       userId: UserSession.instance.userId,
       title: _titleController.text,
       description: _descriptionController.text,
-      notesOrLink: _descriptionController.text.trim().isEmpty
-          ? null
-          : _descriptionController.text,
+      notesOrLink:
+          _descriptionController.text.trim().isEmpty
+              ? null
+              : _descriptionController.text,
       deadline: _deadline,
       priority: _priority,
       category: _category,
@@ -221,62 +235,66 @@ class _AddTaskPageState extends State<AddTaskPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                  _FormLabel('Judul tugas'),
-                  TextFormField(
-                    controller: _titleController,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.next,
-                    maxLength: 100,
-                    validator: _validateTitle,
-                    decoration: _inputDecoration(context,
-                      'Contoh: Buat laporan praktikum',
-                      Icons.assignment_outlined,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _FormLabel('Deskripsi'),
-                  TextFormField(
-                    controller: _descriptionController,
-                    minLines: 3,
-                    maxLines: 5,
-                    maxLength: 500,
-                    textCapitalization: TextCapitalization.sentences,
-                    validator: _validateDescription,
-                    decoration: _inputDecoration(context,
-                      'Tuliskan detail atau instruksi tugas',
-                      Icons.notes_outlined,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _FormLabel('Kategori'),
-                  DropdownButtonFormField<String>(
-                    value: _category,
-                    isExpanded: true,
-                    items:
-                        taskCategories
-                            .map(
-                              (item) => DropdownMenuItem(
-                                value: item,
-                                child: Text(
-                                  item,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                    onChanged: (value) => setState(() => _category = value!),
-                    decoration: _inputDecoration(context,
-                      'Pilih kategori',
-                      Icons.school_outlined,
-                    ).copyWith(
-                      suffixIcon: IconButton(
-                        tooltip: 'Tambah kategori',
-                        onPressed: _addCategory,
-                        icon: const Icon(Icons.add_circle_outline),
-                      ),
-                    ),
-                  ),
+                        _FormLabel('Judul tugas'),
+                        TextFormField(
+                          controller: _titleController,
+                          autofocus: true,
+                          textCapitalization: TextCapitalization.sentences,
+                          textInputAction: TextInputAction.next,
+                          maxLength: 100,
+                          validator: _validateTitle,
+                          decoration: _inputDecoration(
+                            context,
+                            'Contoh: Buat laporan praktikum',
+                            Icons.assignment_outlined,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _FormLabel('Deskripsi'),
+                        TextFormField(
+                          controller: _descriptionController,
+                          minLines: 3,
+                          maxLines: 5,
+                          maxLength: 500,
+                          textCapitalization: TextCapitalization.sentences,
+                          validator: _validateDescription,
+                          decoration: _inputDecoration(
+                            context,
+                            'Tuliskan detail atau instruksi tugas',
+                            Icons.notes_outlined,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _FormLabel('Kategori'),
+                        DropdownButtonFormField<String>(
+                          value: _category,
+                          isExpanded: true,
+                          items:
+                              taskCategories
+                                  .map(
+                                    (item) => DropdownMenuItem(
+                                      value: item,
+                                      child: Text(
+                                        item,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged:
+                              (value) => setState(() => _category = value!),
+                          decoration: _inputDecoration(
+                            context,
+                            'Pilih kategori',
+                            Icons.school_outlined,
+                          ).copyWith(
+                            suffixIcon: IconButton(
+                              tooltip: 'Tambah kategori',
+                              onPressed: _addCategory,
+                              icon: const Icon(Icons.add_circle_outline),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -287,99 +305,117 @@ class _AddTaskPageState extends State<AddTaskPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                  _FormLabel('Deadline'),
-                  TextFormField(
-                    controller: _deadlineController,
-                    readOnly: true,
-                    onTap: _selectDeadline,
-                    validator:
-                        (value) =>
-                            value == null || value.isEmpty
-                                ? 'Deadline wajib dipilih.'
-                                : null,
-                    decoration: _inputDecoration(context,
-                      'Pilih tanggal dan waktu',
-                      Icons.event_outlined,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _FormLabel('Prioritas'),
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(
-                        value: 'Rendah',
-                        label: Text('Rendah'),
-                        icon: Icon(Icons.keyboard_arrow_down),
-                      ),
-                      ButtonSegment(
-                        value: 'Sedang',
-                        label: Text('Sedang'),
-                        icon: Icon(Icons.remove),
-                      ),
-                      ButtonSegment(
-                        value: 'Tinggi',
-                        label: Text('Tinggi'),
-                        icon: Icon(Icons.priority_high),
-                      ),
-                    ],
-                    selected: {_priority},
-                    onSelectionChanged:
-                        (value) => setState(() => _priority = value.first),
-                  ),
-                  const SizedBox(height: 12),
-                  _FormLabel('Jenis tugas'),
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'Individu', label: Text('Individu'), icon: Icon(Icons.person_outline)),
-                      ButtonSegment(value: 'Kelompok', label: Text('Kelompok'), icon: Icon(Icons.groups_outlined)),
-                    ],
-                    selected: {_taskType},
-                    onSelectionChanged: (value) => setState(() => _taskType = value.first),
-                  ),
-                  const SizedBox(height: 12),
-                  _FormLabel('Pengingat'),
-                  DropdownButtonFormField<int?>(
-                    initialValue: _reminderMinutesBefore,
-                    isExpanded: true,
-                    decoration: _inputDecoration(
-                      context,
-                      'Pilih waktu pengingat',
-                      Icons.notifications_outlined,
-                    ),
-                    items: [
-                      const DropdownMenuItem<int?>(
-                        value: null,
-                        child: Text('Tanpa Pengingat'),
-                      ),
-                      if (_reminderMinutesBefore != null &&
-                          !const [0, 15, 60, 1440].contains(_reminderMinutesBefore))
-                        DropdownMenuItem<int?>(
-                          value: _reminderMinutesBefore,
-                          child: Text(
-                            'Pengingat tersimpan ($_reminderMinutesBefore menit)',
+                        _FormLabel('Deadline'),
+                        TextFormField(
+                          controller: _deadlineController,
+                          readOnly: true,
+                          onTap: _selectDeadline,
+                          validator:
+                              (value) =>
+                                  value == null || value.isEmpty
+                                      ? 'Deadline wajib dipilih.'
+                                      : null,
+                          decoration: _inputDecoration(
+                            context,
+                            'Pilih tanggal dan waktu',
+                            Icons.event_outlined,
                           ),
                         ),
-                      const DropdownMenuItem<int?>(
-                        value: 0,
-                        child: Text('Tepat Waktu'),
-                      ),
-                      const DropdownMenuItem<int?>(
-                        value: 15,
-                        child: Text('15 Menit Sebelumnya'),
-                      ),
-                      const DropdownMenuItem<int?>(
-                        value: 60,
-                        child: Text('1 Jam Sebelumnya'),
-                      ),
-                      const DropdownMenuItem<int?>(
-                        value: 1440,
-                        child: Text('1 Hari Sebelumnya'),
-                      ),
-                    ],
-                    onChanged: (value) => setState(
-                      () => _reminderMinutesBefore = value,
-                    ),
-                  ),
+                        const SizedBox(height: 12),
+                        _FormLabel('Prioritas'),
+                        SegmentedButton<String>(
+                          segments: const [
+                            ButtonSegment(
+                              value: 'Rendah',
+                              label: Text('Rendah'),
+                              icon: Icon(Icons.keyboard_arrow_down),
+                            ),
+                            ButtonSegment(
+                              value: 'Sedang',
+                              label: Text('Sedang'),
+                              icon: Icon(Icons.remove),
+                            ),
+                            ButtonSegment(
+                              value: 'Tinggi',
+                              label: Text('Tinggi'),
+                              icon: Icon(Icons.priority_high),
+                            ),
+                          ],
+                          selected: {_priority},
+                          onSelectionChanged:
+                              (value) =>
+                                  setState(() => _priority = value.first),
+                        ),
+                        const SizedBox(height: 12),
+                        _FormLabel('Jenis tugas'),
+                        SegmentedButton<String>(
+                          segments: const [
+                            ButtonSegment(
+                              value: 'Individu',
+                              label: Text('Individu'),
+                              icon: Icon(Icons.person_outline),
+                            ),
+                            ButtonSegment(
+                              value: 'Kelompok',
+                              label: Text('Kelompok'),
+                              icon: Icon(Icons.groups_outlined),
+                            ),
+                          ],
+                          selected: {_taskType},
+                          onSelectionChanged:
+                              (value) =>
+                                  setState(() => _taskType = value.first),
+                        ),
+                        const SizedBox(height: 12),
+                        _FormLabel('Pengingat'),
+                        DropdownButtonFormField<int?>(
+                          initialValue: _reminderMinutesBefore,
+                          isExpanded: true,
+                          decoration: _inputDecoration(
+                            context,
+                            'Pilih waktu pengingat',
+                            Icons.notifications_outlined,
+                          ),
+                          items: [
+                            const DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text('Tanpa Pengingat'),
+                            ),
+                            if (_reminderMinutesBefore != null &&
+                                !const [
+                                  0,
+                                  15,
+                                  60,
+                                  1440,
+                                ].contains(_reminderMinutesBefore))
+                              DropdownMenuItem<int?>(
+                                value: _reminderMinutesBefore,
+                                child: Text(
+                                  'Pengingat tersimpan ($_reminderMinutesBefore menit)',
+                                ),
+                              ),
+                            const DropdownMenuItem<int?>(
+                              value: 0,
+                              child: Text('Tepat Waktu'),
+                            ),
+                            const DropdownMenuItem<int?>(
+                              value: 15,
+                              child: Text('15 Menit Sebelumnya'),
+                            ),
+                            const DropdownMenuItem<int?>(
+                              value: 60,
+                              child: Text('1 Jam Sebelumnya'),
+                            ),
+                            const DropdownMenuItem<int?>(
+                              value: 1440,
+                              child: Text('1 Hari Sebelumnya'),
+                            ),
+                          ],
+                          onChanged:
+                              (value) => setState(
+                                () => _reminderMinutesBefore = value,
+                              ),
+                        ),
                       ],
                     ),
                   ),
@@ -390,52 +426,77 @@ class _AddTaskPageState extends State<AddTaskPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                  _FormLabel('Sub-tugas (opsional)'),
-                  Row(children: [
-                    Expanded(child: TextField(controller: _subtaskController, textCapitalization: TextCapitalization.sentences, decoration: _inputDecoration(context, 'Contoh: Cari referensi jurnal', Icons.checklist_outlined), onSubmitted: (_) => _addSubtask())),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: _addSubtask,
-                      tooltip: 'Tambah sub-tugas',
-                      style: IconButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: .12),
-                        foregroundColor: Theme.of(context).colorScheme.primary,
-                      ),
-                      icon: const Icon(Icons.add),
-                    ),
-                  ]),
-                  ..._subtasks.asMap().entries.map(
-                    (entry) => Container(
-                      margin: const EdgeInsets.only(top: 8),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outlineVariant,
+                        _FormLabel('Sub-tugas (opsional)'),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _subtaskController,
+                                textCapitalization:
+                                    TextCapitalization.sentences,
+                                decoration: _inputDecoration(
+                                  context,
+                                  'Contoh: Cari referensi jurnal',
+                                  Icons.checklist_outlined,
+                                ),
+                                onSubmitted: (_) => _addSubtask(),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              onPressed: _addSubtask,
+                              tooltip: 'Tambah sub-tugas',
+                              style: IconButton.styleFrom(
+                                backgroundColor: Theme.of(
+                                  context,
+                                ).colorScheme.primary.withValues(alpha: .12),
+                                foregroundColor:
+                                    Theme.of(context).colorScheme.primary,
+                              ),
+                              icon: const Icon(Icons.add),
+                            ),
+                          ],
                         ),
-                      ),
-                      child: ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.checklist_outlined),
-                        title: Text(entry.value.title),
-                        trailing: IconButton(
-                          tooltip: 'Hapus sub-tugas',
-                          onPressed: () => setState(
-                            () => _subtasks.removeAt(entry.key),
-                          ),
-                          icon: Icon(
-                            Icons.close_rounded,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ..._subtasks.asMap().entries.map(
+                          (entry) => Container(
+                            margin: const EdgeInsets.only(top: 8),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color:
+                                    Theme.of(
+                                      context,
+                                    ).colorScheme.outlineVariant,
+                              ),
+                            ),
+                            child: ListTile(
+                              dense: true,
+                              leading: const Icon(Icons.checklist_outlined),
+                              title: Text(entry.value.title),
+                              trailing: IconButton(
+                                tooltip: 'Hapus sub-tugas',
+                                onPressed:
+                                    () => setState(
+                                      () => _subtasks.removeAt(entry.key),
+                                    ),
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  color:
+                                      Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  TaskAttachmentPicker(
-                    images: _images,
-                    onChanged: (images) => setState(() => _images = images),
-                  ),
+                        const SizedBox(height: 20),
+                        TaskAttachmentPicker(
+                          images: _images,
+                          onChanged:
+                              (images) => setState(() => _images = images),
+                        ),
                       ],
                     ),
                   ),
@@ -461,7 +522,12 @@ class _AddTaskPageState extends State<AddTaskPage> {
     final title = _subtaskController.text.trim();
     if (title.isEmpty) return;
     setState(() {
-      _subtasks.add(Subtask(id: DateTime.now().microsecondsSinceEpoch.toString(), title: title));
+      _subtasks.add(
+        Subtask(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          title: title,
+        ),
+      );
       _subtaskController.clear();
     });
   }
@@ -505,9 +571,9 @@ class _FormSection extends StatelessWidget {
                 const SizedBox(width: 10),
                 Text(
                   title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ],
             ),
@@ -540,7 +606,9 @@ class _FormIntro extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           subtitle,
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
@@ -559,7 +627,11 @@ class _FormLabel extends StatelessWidget {
   );
 }
 
-InputDecoration _inputDecoration(BuildContext context, String hint, IconData icon) => InputDecoration(
+InputDecoration _inputDecoration(
+  BuildContext context,
+  String hint,
+  IconData icon,
+) => InputDecoration(
   hintText: hint,
   prefixIcon: Icon(icon),
   filled: true,

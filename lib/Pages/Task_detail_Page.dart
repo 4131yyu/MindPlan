@@ -30,6 +30,21 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   void initState() {
     super.initState();
     currentTask = widget.task;
+    taskDataRevision.addListener(_refreshFromTaskStore);
+  }
+
+  void _refreshFromTaskStore() {
+    if (!mounted) return;
+    final latest = getTaskById(currentTask.id);
+    if (latest != null) {
+      setState(() => currentTask = latest);
+    }
+  }
+
+  @override
+  void dispose() {
+    taskDataRevision.removeListener(_refreshFromTaskStore);
+    super.dispose();
   }
 
   Color _getPriorityColor() {
@@ -93,6 +108,26 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     );
   }
 
+  void _toggleSubtaskAt(int index) {
+    if (index < 0 || index >= currentTask.subtasks.length) return;
+    final updatedSubtasks =
+        currentTask.subtasks
+            .asMap()
+            .entries
+            .map(
+              (entry) =>
+                  entry.key == index
+                      ? entry.value.copyWith(isDone: !entry.value.isDone)
+                      : entry.value.copyWith(),
+            )
+            .toList();
+    if (!updateTaskSubtasks(currentTask.id, updatedSubtasks)) return;
+    final latest = getTaskById(currentTask.id);
+    if (latest == null || !mounted) return;
+    setState(() => currentTask = latest);
+    widget.onTaskUpdated?.call();
+  }
+
   Future<void> _syncTaskReminder(Task task) async {
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -149,7 +184,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   );
                   Navigator.pop(context, true); // Go back with result
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFB96C72)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFB96C72),
+                ),
                 child: const Text(
                   'Hapus',
                   style: TextStyle(color: const Color(0xFFCFD5DF)),
@@ -229,10 +266,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
         ),
         actions: [
           IconButton(
-            icon: Icon(
-              Icons.edit_document,
-              color: scheme.onSurface,
-            ),
+            icon: Icon(Icons.edit_document, color: scheme.onSurface),
             onPressed: _editTask,
             tooltip: 'Edit Tugas',
           ),
@@ -255,9 +289,8 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   currentTask.title,
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w800,
-                    decoration: currentTask.isDone
-                        ? TextDecoration.lineThrough
-                        : null,
+                    decoration:
+                        currentTask.isDone ? TextDecoration.lineThrough : null,
                   ),
                 ),
                 SizedBox(height: 12.h),
@@ -272,9 +305,10 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                     _DetailPill(
                       icon: Icons.calendar_month_outlined,
                       label: _formatDate(currentTask.deadline),
-                      color: isOverdue && !currentTask.isDone
-                          ? scheme.error
-                          : scheme.primary,
+                      color:
+                          isOverdue && !currentTask.isDone
+                              ? scheme.error
+                              : scheme.primary,
                     ),
                     _DetailPill(
                       icon: _getPriorityIcon(),
@@ -282,31 +316,37 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                       color: priorityColor,
                     ),
                     _DetailPill(
-                      icon: currentTask.taskType == 'Kelompok'
-                          ? Icons.groups_outlined
-                          : Icons.person_outline,
+                      icon:
+                          currentTask.taskType == 'Kelompok'
+                              ? Icons.groups_outlined
+                              : Icons.person_outline,
                       label: currentTask.taskType,
                     ),
                     _DetailPill(
-                      icon: currentTask.isDone
-                          ? Icons.check_circle_outline
-                          : Icons.radio_button_unchecked,
+                      icon:
+                          currentTask.isDone
+                              ? Icons.check_circle_outline
+                              : Icons.radio_button_unchecked,
                       label: currentTask.isDone ? 'Selesai' : 'Belum selesai',
-                      color: currentTask.isDone ? const Color(0xFF588A72) : scheme.secondary,
+                      color:
+                          currentTask.isDone
+                              ? const Color(0xFF588A72)
+                              : scheme.secondary,
                     ),
                   ],
                 ),
                 SizedBox(height: 22.h),
                 _DetailSectionCard(
-                  title: currentTask.notesOrLink?.isNotEmpty == true
-                      ? 'Catatan / tautan pengumpulan'
-                      : 'Deskripsi tugas',
+                  title:
+                      currentTask.notesOrLink?.isNotEmpty == true
+                          ? 'Catatan / tautan pengumpulan'
+                          : 'Deskripsi tugas',
                   icon: Icons.notes_outlined,
                   child: Text(
                     currentTask.notesOrLink ?? currentTask.description,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      height: 1.55,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyLarge?.copyWith(height: 1.55),
                   ),
                 ),
                 if (currentTask.subtasks.isNotEmpty) ...[
@@ -315,50 +355,62 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                     title: 'Checklist pengerjaan',
                     icon: Icons.checklist_rounded,
                     child: Column(
-                      children: currentTask.subtasks.map((subtask) {
-                        return Padding(
-                          padding: EdgeInsets.only(bottom: 8.h),
-                          child: Container(
-                            width: double.infinity,
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 12.w,
-                              vertical: 10.h,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.surface,
-                              borderRadius: BorderRadius.circular(12.r),
-                              border: Border.all(color: scheme.outlineVariant),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  subtask.isDone
-                                      ? Icons.check_circle
-                                      : Icons.radio_button_unchecked,
-                                  color: subtask.isDone
-                                      ? const Color(0xFF588A72)
-                                      : scheme.onSurfaceVariant,
-                                  size: 20,
+                      children:
+                          currentTask.subtasks.asMap().entries.map((entry) {
+                            final index = entry.key;
+                            final subtask = entry.value;
+                            return Padding(
+                              padding: EdgeInsets.only(bottom: 8.h),
+                              child: Container(
+                                width: double.infinity,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 12.w,
+                                  vertical: 10.h,
                                 ),
-                                SizedBox(width: 10.w),
-                                Expanded(
-                                  child: Text(
-                                    subtask.title,
-                                    style: TextStyle(
-                                      decoration: subtask.isDone
-                                          ? TextDecoration.lineThrough
-                                          : null,
-                                      color: subtask.isDone
-                                          ? scheme.onSurfaceVariant
-                                          : scheme.onSurface,
-                                    ),
+                                decoration: BoxDecoration(
+                                  color: scheme.surface,
+                                  borderRadius: BorderRadius.circular(12.r),
+                                  border: Border.all(
+                                    color: scheme.outlineVariant,
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12.r),
+                                  onTap: () => _toggleSubtaskAt(index),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        subtask.isDone
+                                            ? Icons.check_circle
+                                            : Icons.radio_button_unchecked,
+                                        color:
+                                            subtask.isDone
+                                                ? const Color(0xFF588A72)
+                                                : scheme.onSurfaceVariant,
+                                        size: 20,
+                                      ),
+                                      SizedBox(width: 10.w),
+                                      Expanded(
+                                        child: Text(
+                                          subtask.title,
+                                          style: TextStyle(
+                                            decoration:
+                                                subtask.isDone
+                                                    ? TextDecoration.lineThrough
+                                                    : null,
+                                            color:
+                                                subtask.isDone
+                                                    ? scheme.onSurfaceVariant
+                                                    : scheme.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
                     ),
                   ),
                 ],
@@ -370,30 +422,30 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                     child: Wrap(
                       spacing: 10,
                       runSpacing: 10,
-                      children: attachments
-                          .asMap()
-                          .entries
-                          .map((entry) {
-                        final imageWidth = ((MediaQuery.sizeOf(context).width - 64) / 2)
-                            .clamp(130.0, 360.0)
-                            .toDouble();
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(12.r),
-                          onTap: () => _showImageViewer(
-                            entry.value,
-                            entry.key + 1,
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12.r),
-                            child: TaskAttachmentPicker.image(
-                              entry.value,
-                              width: imageWidth,
-                              height: 150.h,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                      children:
+                          attachments.asMap().entries.map((entry) {
+                            final imageWidth =
+                                ((MediaQuery.sizeOf(context).width - 64) / 2)
+                                    .clamp(130.0, 360.0)
+                                    .toDouble();
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(12.r),
+                              onTap:
+                                  () => _showImageViewer(
+                                    entry.value,
+                                    entry.key + 1,
+                                  ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12.r),
+                                child: TaskAttachmentPicker.image(
+                                  entry.value,
+                                  width: imageWidth,
+                                  height: 150.h,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            );
+                          }).toList(),
                     ),
                   ),
                 ],
@@ -403,12 +455,14 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   child: ElevatedButton.icon(
                     onPressed: _toggleTaskStatus,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: currentTask.isDone
-                          ? scheme.secondaryContainer
-                          : scheme.primary,
-                      foregroundColor: currentTask.isDone
-                          ? scheme.onSecondaryContainer
-                          : scheme.onPrimary,
+                      backgroundColor:
+                          currentTask.isDone
+                              ? scheme.secondaryContainer
+                              : scheme.primary,
+                      foregroundColor:
+                          currentTask.isDone
+                              ? scheme.onSecondaryContainer
+                              : scheme.onPrimary,
                       padding: EdgeInsets.symmetric(vertical: 16.h),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14.r),
@@ -506,9 +560,9 @@ class _DetailSectionCard extends StatelessWidget {
                 SizedBox(width: 8.w),
                 Text(
                   title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ],
             ),

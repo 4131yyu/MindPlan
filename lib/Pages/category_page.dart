@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../utility/category_data.dart';
@@ -15,7 +17,19 @@ class _CategoryPageState extends State<CategoryPage> {
   final _categoryController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    categoryDataRevision.addListener(_handleCategoryDataChanged);
+    unawaited(bindCurrentUserCategorySync());
+  }
+
+  void _handleCategoryDataChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    categoryDataRevision.removeListener(_handleCategoryDataChanged);
     _categoryController.dispose();
     super.dispose();
   }
@@ -39,7 +53,8 @@ class _CategoryPageState extends State<CategoryPage> {
   }
 
   Future<void> _removeCategory(String category) async {
-    final usage = currentUserTasks.where((task) => task.category == category).length;
+    final usage =
+        currentUserTasks.where((task) => task.category == category).length;
     if (usage > 0) {
       NotificationHelper.showWarning(
         context: context,
@@ -124,7 +139,8 @@ class _CategoryPageState extends State<CategoryPage> {
 
   Widget _categoryTile(String category) {
     final isDefault = defaultCategories.contains(category);
-    final count = currentUserTasks.where((task) => task.category == category).length;
+    final count =
+        currentUserTasks.where((task) => task.category == category).length;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
@@ -152,7 +168,10 @@ class _CategoryPageState extends State<CategoryPage> {
                 : IconButton(
                   tooltip: 'Hapus kategori',
                   onPressed: () => _removeCategory(category),
-                  icon: const Icon(Icons.delete_outline, color: const Color(0xFFB96C72)),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: const Color(0xFFB96C72),
+                  ),
                 ),
       ),
     );

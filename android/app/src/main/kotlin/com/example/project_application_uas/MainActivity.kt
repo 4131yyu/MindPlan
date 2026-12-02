@@ -1,4 +1,4 @@
-package com.example.project_application_uas
+package com.mindplan.app
 
 import io.flutter.embedding.android.FlutterActivity
 

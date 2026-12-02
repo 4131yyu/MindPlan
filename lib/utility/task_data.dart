@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'task_model.dart';
@@ -9,7 +12,11 @@ import 'user_session.dart';
 const _tasksStorageKey = 'mindplan.tasks.v1';
 
 final List<Task> globalTasks = [];
+final ValueNotifier<int> taskDataRevision = ValueNotifier<int>(0);
 bool _storageInitialized = false;
+String _boundCloudUserId = '';
+StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _taskCloudSubscription;
+Future<void> _pendingTaskPreferenceWrite = Future<void>.value();
 
 Future<void> initializeTaskStorage() async {
   final preferences = await SharedPreferences.getInstance();
@@ -47,16 +54,150 @@ Future<void> initializeTaskStorage() async {
   } on FormatException {
     _storageInitialized = true;
     return;
+  } finally {
+    _storageInitialized = true;
   }
 }
 
-String get _activeUserId => UserSession.instance.userId;
-List<Task> get currentUserTasks =>
-    globalTasks.where((task) => task.userId == _activeUserId).toList();
+String get _activeUserId {
+  try {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    return uid == UserSession.instance.userId ? uid : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+List<Task> get currentUserTasks {
+  final uid = _activeUserId;
+  if (uid.isEmpty) return const [];
+  return globalTasks.where((task) => task.userId == uid).toList();
+}
 
 Future<void> refreshCurrentUserTasks() async {
-  final prefs = await SharedPreferences.getInstance();
-  final raw = prefs.getString(_tasksStorageKey);
+  final uid = _activeUserId;
+  if (uid.isEmpty || uid != UserSession.instance.userId) return;
+  try {
+    final snapshot = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('tasks')
+        .get(const GetOptions(source: Source.server));
+    _replaceTasksForUser(uid, snapshot.docs.map(_taskFromDocument));
+    _persistTasks();
+  } catch (error) {
+    debugPrint('Gagal memuat tugas Firestore, memakai cache lokal: $error');
+    await _loadLocalTasksForUser(uid);
+  }
+}
+
+/// Connects the active Firebase user to their task collection and listens for
+/// changes from other devices. Call after restoring/logging in the session.
+Future<void> bindCurrentUserTaskSync() async {
+  final firebaseUid = _activeUserId;
+  if (firebaseUid.isEmpty || firebaseUid != UserSession.instance.userId) {
+    await stopTaskCloudSync();
+    if (globalTasks.isNotEmpty) {
+      globalTasks.clear();
+      _notifyTaskDataChanged();
+    }
+    return;
+  }
+  if (_boundCloudUserId == firebaseUid && _taskCloudSubscription != null) {
+    return;
+  }
+
+  final oldUid = _boundCloudUserId;
+  await _taskCloudSubscription?.cancel();
+  _taskCloudSubscription = null;
+  _boundCloudUserId = firebaseUid;
+  await _loadLocalTasksForUser(firebaseUid);
+
+  // Import legacy local tasks owned by this user's former username key.
+  final legacyOwner = UserSession.instance.currentUsername;
+  for (var index = 0; index < globalTasks.length; index++) {
+    final task = globalTasks[index];
+    if (task.userId.isEmpty || task.userId == legacyOwner) {
+      globalTasks[index] = task.copyWith(userId: firebaseUid);
+      unawaited(_writeTaskToCloud(globalTasks[index]));
+    }
+  }
+  if (oldUid != firebaseUid) {
+    globalTasks.removeWhere((task) => task.userId != firebaseUid);
+  }
+
+  final collection = FirebaseFirestore.instance
+      .collection('users')
+      .doc(firebaseUid)
+      .collection('tasks');
+  _taskCloudSubscription = collection.snapshots().listen(
+    (snapshot) {
+      if (_activeUserId != firebaseUid ||
+          UserSession.instance.userId != firebaseUid) {
+        return;
+      }
+      _replaceTasksForUser(firebaseUid, snapshot.docs.map(_taskFromDocument));
+      _persistTasks();
+    },
+    onError: (Object error) {
+      debugPrint('Sinkronisasi real-time tugas gagal: $error');
+    },
+  );
+  _persistTasks();
+  unawaited(refreshCurrentUserTasks());
+}
+
+Future<void> stopTaskCloudSync() async {
+  await _taskCloudSubscription?.cancel();
+  _taskCloudSubscription = null;
+  _boundCloudUserId = '';
+}
+
+Future<void> clearTaskCacheForUser(
+  String uid, {
+  bool removePersisted = false,
+}) async {
+  if (uid.isEmpty) return;
+  if (_boundCloudUserId == uid) await stopTaskCloudSync();
+  globalTasks.removeWhere((task) => task.userId == uid);
+  _notifyTaskDataChanged();
+  if (!removePersisted) return;
+  await _pendingTaskPreferenceWrite;
+  final preferences = await SharedPreferences.getInstance();
+  final raw = preferences.getString(_tasksStorageKey);
+  if (raw == null) return;
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return;
+    final retained =
+        decoded.where((value) {
+          return value is Map && value['userId']?.toString() != uid;
+        }).toList();
+    await preferences.setString(_tasksStorageKey, jsonEncode(retained));
+  } on FormatException {
+    await preferences.remove(_tasksStorageKey);
+  }
+}
+
+Task _taskFromDocument(QueryDocumentSnapshot<Map<String, dynamic>> document) {
+  return Task.fromJson({
+    ...document.data(),
+    'id': document.id,
+    'userId': _boundCloudUserId,
+  });
+}
+
+void _replaceTasksForUser(String uid, Iterable<Task> newTasks) {
+  final valid =
+      newTasks.where((task) => task.isValid() && task.userId == uid).toList();
+  globalTasks.removeWhere((task) => task.userId == uid);
+  globalTasks.addAll(valid);
+  _notifyTaskDataChanged();
+}
+
+Future<void> _loadLocalTasksForUser(String uid) async {
+  final preferences = await SharedPreferences.getInstance();
+  final raw = preferences.getString(_tasksStorageKey);
   if (raw == null) return;
   try {
     final decoded = jsonDecode(raw);
@@ -65,24 +206,61 @@ Future<void> refreshCurrentUserTasks() async {
     for (final item in decoded.whereType<Map>()) {
       try {
         final task = Task.fromJson(Map<String, dynamic>.from(item));
-        if (task.isValid() && task.userId == _activeUserId) tasks.add(task);
+        if (task.isValid() && task.userId == uid) tasks.add(task);
       } on FormatException {
         continue;
       }
     }
-    globalTasks.removeWhere((task) => task.userId == _activeUserId);
-    globalTasks.addAll(tasks);
+    _replaceTasksForUser(uid, tasks);
   } on FormatException {
     return;
   }
 }
 
-Future<void> migrateUnownedTasksToActiveUser() async {
-  if (_activeUserId.isEmpty || globalTasks.any((task) => task.userId.isNotEmpty)) {
+Future<void> _writeTaskToCloud(Task task) async {
+  final uid = task.userId;
+  if (uid.isEmpty ||
+      uid != _activeUserId ||
+      uid != UserSession.instance.userId) {
     return;
   }
+  try {
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('tasks')
+        .doc(task.id)
+        .set(task.toJson());
+  } catch (error) {
+    debugPrint('Gagal menyinkronkan tugas ${task.id}: $error');
+  }
+}
+
+Future<void> _deleteTaskFromCloud(String uid, String taskId) async {
+  if (uid.isEmpty || uid != _activeUserId) return;
+  try {
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('tasks')
+        .doc(taskId)
+        .delete();
+  } catch (error) {
+    debugPrint('Gagal menghapus tugas $taskId dari Firestore: $error');
+  }
+}
+
+void _notifyTaskDataChanged() {
+  taskDataRevision.value++;
+}
+
+Future<void> migrateUnownedTasksToActiveUser() async {
+  if (_activeUserId.isEmpty) return;
   for (var index = 0; index < globalTasks.length; index++) {
-    globalTasks[index] = globalTasks[index].copyWith(userId: _activeUserId);
+    if (globalTasks[index].userId.isEmpty) {
+      globalTasks[index] = globalTasks[index].copyWith(userId: _activeUserId);
+      unawaited(_writeTaskToCloud(globalTasks[index]));
+    }
   }
   await _saveTasks();
 }
@@ -93,18 +271,29 @@ void _persistTasks() {
 
 Future<void> _saveTasks() async {
   try {
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(
-      _tasksStorageKey,
-      jsonEncode(globalTasks.map((task) => task.toJson()).toList()),
+    final serialized = jsonEncode(
+      globalTasks.map((task) => task.toJson()).toList(),
     );
+    final write = _pendingTaskPreferenceWrite.then((_) async {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(_tasksStorageKey, serialized);
+    });
+    _pendingTaskPreferenceWrite = write.catchError((Object _) {});
+    await write;
   } catch (_) {}
 }
 
+void _persistTaskChange(Task task) {
+  _persistTasks();
+  unawaited(_writeTaskToCloud(task));
+  _notifyTaskDataChanged();
+}
+
 bool addTask(Task task) {
-  final ownedTask = task.userId.isEmpty && _activeUserId.isNotEmpty
-      ? task.copyWith(userId: _activeUserId)
-      : task;
+  final ownedTask =
+      task.userId.isEmpty && _activeUserId.isNotEmpty
+          ? task.copyWith(userId: _activeUserId)
+          : task;
   if (!_storageInitialized ||
       _activeUserId.isEmpty ||
       !ownedTask.isValid() ||
@@ -113,7 +302,7 @@ bool addTask(Task task) {
     return false;
   }
   globalTasks.add(ownedTask);
-  _persistTasks();
+  _persistTaskChange(ownedTask);
   return true;
 }
 
@@ -122,16 +311,24 @@ List<Task> getAllTasks() => List.unmodifiable(currentUserTasks);
 bool removeTask(String taskId) => deleteTask(taskId);
 
 bool updateTask(String taskId, Task updatedTask) {
+  if (_activeUserId.isEmpty) return false;
   final index = globalTasks.indexWhere(
     (task) => task.id == taskId && task.userId == _activeUserId,
   );
   if (taskId.isEmpty || index == -1 || !updatedTask.isValid()) return false;
 
-  globalTasks[index] = updatedTask.userId == _activeUserId
-      ? updatedTask
-      : updatedTask.copyWith(userId: _activeUserId);
-  _persistTasks();
+  globalTasks[index] =
+      updatedTask.userId == _activeUserId
+          ? updatedTask
+          : updatedTask.copyWith(userId: _activeUserId);
+  _persistTaskChange(globalTasks[index]);
   return true;
+}
+
+bool updateTaskSubtasks(String taskId, List<Subtask> subtasks) {
+  final task = getTaskById(taskId);
+  if (task == null) return false;
+  return updateTask(taskId, task.copyWith(subtasks: subtasks));
 }
 
 bool toggleTaskCompletion(String taskId) => toggleTaskStatus(taskId);
@@ -161,22 +358,27 @@ List<Task> getTodayTasks() {
 }
 
 bool deleteTask(String id) {
-  if (id.isEmpty) return false;
+  if (id.isEmpty || _activeUserId.isEmpty) return false;
   final index = globalTasks.indexWhere(
     (task) => task.id == id && task.userId == _activeUserId,
   );
   if (index == -1) return false;
   // Image attachments are embedded as Base64 in the task record, so removing
   // the record and persisting the task list also removes its image data.
+  final uid = globalTasks[index].userId;
   globalTasks.removeAt(index);
   _persistTasks();
+  _notifyTaskDataChanged();
+  unawaited(_deleteTaskFromCloud(uid, id));
   return true;
 }
 
 bool restoreTask(Task task, {int? index}) {
-  final ownedTask = task.userId.isEmpty && _activeUserId.isNotEmpty
-      ? task.copyWith(userId: _activeUserId)
-      : task;
+  if (_activeUserId.isEmpty) return false;
+  final ownedTask =
+      task.userId.isEmpty && _activeUserId.isNotEmpty
+          ? task.copyWith(userId: _activeUserId)
+          : task;
   if (!ownedTask.isValid() ||
       ownedTask.userId != _activeUserId ||
       globalTasks.any((item) => item.id == ownedTask.id)) {
@@ -185,11 +387,12 @@ bool restoreTask(Task task, {int? index}) {
   final safeIndex =
       index == null ? globalTasks.length : index.clamp(0, globalTasks.length);
   globalTasks.insert(safeIndex, ownedTask);
-  _persistTasks();
+  _persistTaskChange(ownedTask);
   return true;
 }
 
 bool toggleTaskStatus(String id) {
+  if (_activeUserId.isEmpty) return false;
   final index = globalTasks.indexWhere(
     (task) => task.id == id && task.userId == _activeUserId,
   );
@@ -198,12 +401,12 @@ bool toggleTaskStatus(String id) {
   final task = globalTasks[index];
   task.isDone = !task.isDone;
   task.completedAt = task.isDone ? DateTime.now() : null;
-  _persistTasks();
+  _persistTaskChange(task);
   return true;
 }
 
 Task? getTaskById(String id) {
-  if (id.isEmpty) return null;
+  if (id.isEmpty || _activeUserId.isEmpty) return null;
   for (final task in globalTasks) {
     if (task.id == id && task.userId == _activeUserId && task.isValid()) {
       return task;

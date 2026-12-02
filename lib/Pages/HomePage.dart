@@ -52,6 +52,7 @@ class _HomePageState extends State<HomePage>
         setState(() => _tabIndex = _tabController.index);
       }
     });
+    taskDataRevision.addListener(_handleTaskDataChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncCurrentTaskReminders();
     });
@@ -62,8 +63,15 @@ class _HomePageState extends State<HomePage>
     if (mounted) setState(() {});
   }
 
+  void _handleTaskDataChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _syncCurrentTaskReminders();
+  }
+
   @override
   void dispose() {
+    taskDataRevision.removeListener(_handleTaskDataChanged);
     _menuOverlayEntry?.remove();
     _menuAnimationController.dispose();
     _tabController.dispose();
@@ -89,14 +97,14 @@ class _HomePageState extends State<HomePage>
                 borderRadius: BorderRadius.circular(12),
               ),
               child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.asset(
-                    'assets/icons/1024.png',
-                    width: 36,
-                    height: 36,
-                    fit: BoxFit.cover,
-                  ),
+                borderRadius: BorderRadius.circular(8),
+                child: Image.asset(
+                  'assets/icons/1024.png',
+                  width: 36,
+                  height: 36,
+                  fit: BoxFit.cover,
                 ),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -357,125 +365,133 @@ class _HomePageState extends State<HomePage>
     final anchorBottomRight = overlayObject.globalToLocal(
       anchorObject.localToGlobal(anchorObject.size.bottomRight(Offset.zero)),
     );
-    final right = (overlayObject.size.width - anchorBottomRight.dx)
-        .clamp(8.0, overlayObject.size.width - 272.0)
-        .toDouble();
+    final right =
+        (overlayObject.size.width - anchorBottomRight.dx)
+            .clamp(8.0, overlayObject.size.width - 272.0)
+            .toDouble();
     final top = anchorBottomRight.dy + 8;
 
     _menuOverlayEntry = OverlayEntry(
-      builder: (overlayContext) => Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: _closeQuickMenu,
-              child: const SizedBox.expand(),
-            ),
-          ),
-          Positioned(
-            right: right,
-            top: top,
-            width: 264,
-            child: AnimatedBuilder(
-              animation: _menuAnimationController,
-              builder: (context, child) => Opacity(
-                opacity: _menuAnimationController.value,
-                child: Transform.translate(
-                  offset: Offset(0, -10 * (1 - _menuAnimationController.value)),
-                  child: Transform.scale(
-                    scale: 0.96 + 0.04 * _menuAnimationController.value,
-                    alignment: Alignment.topLeft,
-                    child: child,
+      builder:
+          (overlayContext) => Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: _closeQuickMenu,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+              Positioned(
+                right: right,
+                top: top,
+                width: 264,
+                child: AnimatedBuilder(
+                  animation: _menuAnimationController,
+                  builder:
+                      (context, child) => Opacity(
+                        opacity: _menuAnimationController.value,
+                        child: Transform.translate(
+                          offset: Offset(
+                            0,
+                            -10 * (1 - _menuAnimationController.value),
+                          ),
+                          child: Transform.scale(
+                            scale: 0.96 + 0.04 * _menuAnimationController.value,
+                            alignment: Alignment.topLeft,
+                            child: child,
+                          ),
+                        ),
+                      ),
+                  child: Material(
+                    color:
+                        Theme.of(overlayContext).colorScheme.surfaceContainer,
+                    elevation: 12,
+                    shadowColor: Colors.black.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(20),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+                          child: Row(
+                            children: [
+                              ClipOval(
+                                child: Image.asset(
+                                  'assets/icons/MindPlan_logo_circle.png',
+                                  width: 26,
+                                  height: 26,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Pintasan',
+                                style: Theme.of(overlayContext)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        _buildQuickMenuItem(
+                          index: 0,
+                          icon: Icons.person_outline,
+                          title: 'Profil',
+                          onTap: () {
+                            _closeQuickMenu();
+                            Navigator.pushNamed(context, '/profile');
+                          },
+                        ),
+                        _buildQuickMenuItem(
+                          index: 1,
+                          icon: Icons.category_outlined,
+                          title: 'Kategori tugas',
+                          onTap: () {
+                            _closeQuickMenu();
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => CategoryPage(),
+                              ),
+                            );
+                          },
+                        ),
+                        _buildQuickMenuItem(
+                          index: 2,
+                          icon: Icons.settings_outlined,
+                          title: 'Pengaturan',
+                          onTap: () {
+                            _closeQuickMenu();
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const SettingsPage(),
+                              ),
+                            );
+                          },
+                        ),
+                        const Divider(height: 1),
+                        _buildQuickMenuItem(
+                          index: 3,
+                          icon: Icons.logout_rounded,
+                          title: 'Keluar',
+                          onTap: () {
+                            _closeQuickMenu();
+                            _showLogoutConfirmation();
+                          },
+                          foregroundColor:
+                              Theme.of(overlayContext).colorScheme.error,
+                        ),
+                        const SizedBox(height: 6),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              child: Material(
-                color: Theme.of(overlayContext).colorScheme.surfaceContainer,
-                elevation: 12,
-                shadowColor: Colors.black.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(20),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
-                      child: Row(
-                        children: [
-                          ClipOval(
-                            child: Image.asset(
-                              'assets/icons/MindPlan_logo_circle.png',
-                              width: 26,
-                              height: 26,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            'Pintasan',
-                            style: Theme.of(overlayContext)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    _buildQuickMenuItem(
-                      index: 0,
-                      icon: Icons.person_outline,
-                      title: 'Profil',
-                      onTap: () {
-                        _closeQuickMenu();
-                        Navigator.pushNamed(context, '/profile');
-                      },
-                    ),
-                    _buildQuickMenuItem(
-                      index: 1,
-                      icon: Icons.category_outlined,
-                      title: 'Kategori tugas',
-                      onTap: () {
-                        _closeQuickMenu();
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => CategoryPage(),
-                          ),
-                        );
-                      },
-                    ),
-                    _buildQuickMenuItem(
-                      index: 2,
-                      icon: Icons.settings_outlined,
-                      title: 'Pengaturan',
-                      onTap: () {
-                        _closeQuickMenu();
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const SettingsPage(),
-                          ),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1),
-                    _buildQuickMenuItem(
-                      index: 3,
-                      icon: Icons.logout_rounded,
-                      title: 'Keluar',
-                      onTap: () {
-                        _closeQuickMenu();
-                        _showLogoutConfirmation();
-                      },
-                      foregroundColor: Theme.of(overlayContext).colorScheme.error,
-                    ),
-                    const SizedBox(height: 6),
-                  ],
-                ),
-              ),
-            ),
+            ],
           ),
-        ],
-      ),
     );
     Overlay.of(context).insert(_menuOverlayEntry!);
     _menuAnimationController.forward(from: 0);
@@ -502,7 +518,13 @@ class _HomePageState extends State<HomePage>
         ).animate(itemAnimation),
         child: ListTile(
           leading: Icon(icon, color: foregroundColor),
-          title: Text(title, style: foregroundColor == null ? null : TextStyle(color: foregroundColor)),
+          title: Text(
+            title,
+            style:
+                foregroundColor == null
+                    ? null
+                    : TextStyle(color: foregroundColor),
+          ),
           dense: true,
           onTap: onTap,
         ),
@@ -513,27 +535,31 @@ class _HomePageState extends State<HomePage>
   Future<void> _showLogoutConfirmation() async {
     final shouldLogout = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Konfirmasi keluar'),
-        content: const Text('Apakah Anda yakin ingin keluar dari akun?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Konfirmasi keluar'),
+            content: const Text('Apakah Anda yakin ingin keluar dari akun?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor:
+                      Theme.of(dialogContext).colorScheme.errorContainer,
+                  foregroundColor:
+                      Theme.of(dialogContext).colorScheme.onErrorContainer,
+                ),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Keluar'),
+              ),
+            ],
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.errorContainer,
-              foregroundColor: Theme.of(dialogContext).colorScheme.onErrorContainer,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Keluar'),
-          ),
-        ],
-      ),
     );
     if (shouldLogout != true || !mounted) return;
-    UserSession.instance.logout();
+    await UserSession.instance.logout();
+    if (!mounted) return;
     Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
   }
 
@@ -575,7 +601,9 @@ class _HomePageState extends State<HomePage>
                 child: const Text('Batal'),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB96C72)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFB96C72),
+                ),
                 onPressed: () {
                   Navigator.pop(dialogContext);
                   _deleteTask(task);
@@ -609,6 +637,7 @@ class _HomePageState extends State<HomePage>
       onAction: _undoDelete,
     );
   }
+
   Future<void> _undoDelete() async {
     final task = _lastDeletedTask;
     final index = _lastDeletedIndex;
@@ -621,7 +650,8 @@ class _HomePageState extends State<HomePage>
 
   Future<void> _syncCurrentTaskReminders() async {
     final preferences = await SharedPreferences.getInstance();
-    final enabled = preferences.getBool(taskRemindersEnabledPreferenceKey) ?? true;
+    final enabled =
+        preferences.getBool(taskRemindersEnabledPreferenceKey) ?? true;
     for (final task in currentUserTasks) {
       await _syncTaskReminder(task, enabled: enabled);
     }
