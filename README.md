@@ -90,26 +90,78 @@ flutter pub get
 flutter run
 ```
 
-### 🔥 Konfigurasi Firebase
+### 🔥 Konfigurasi Firebase (wajib untuk yang clone repo)
+
+> ⚠️ **Penting:** file `google-services.json` **tidak disertakan** di repository ini (sudah masuk `.gitignore`).
+> Kalau kamu clone repo ini, kamu perlu membuat **project Firebase sendiri**. Data aplikasi hasil build kamu akan tersimpan di Firebase milikmu, bukan milik developer.
+>
+> Kalau kamu hanya ingin memakai aplikasinya, unduh APK dari halaman [Releases](../../releases). Tidak perlu setup apa pun.
 
 1. Buat project di [Firebase Console](https://console.firebase.google.com/).
 2. Aktifkan **Authentication** (Email/Password dan Google).
 3. Aktifkan **Cloud Firestore**.
-4. Tambahkan aplikasi Android, lalu letakkan `google-services.json` di `android/app/`.
-5. Untuk Google Sign-In, daftarkan **SHA-1** debug/release key di pengaturan project Firebase.
+4. Tambahkan aplikasi Android dengan package name `com.mindplan.app` (atau ganti sesuai `applicationId` di `android/app/build.gradle.kts`).
+5. Unduh `google-services.json`, lalu letakkan di `android/app/google-services.json`.
+6. Daftarkan **SHA-1** debug/release key di pengaturan project Firebase supaya Google Sign-In berfungsi.
+   ```bash
+   cd android
+   ./gradlew signingReport
+   ```
+7. Pasang **rules Firestore** (lihat bagian di bawah), lalu klik **Publish**.
+8. Jalankan `flutter pub get` dan `flutter run`.
 
-### 🔐 Contoh Aturan Keamanan Firestore
+### 🔐 Aturan Keamanan Firestore
+
+Setiap pengguna hanya bisa mengakses data miliknya sendiri. Koleksi lain yang tidak terdaftar otomatis ditolak.
 
 ```js
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    // Profil hanya bisa dibaca/diubah oleh pemiliknya.
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+
+      // Tugas milik user yang sedang login
+      match /tasks/{taskId} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+
+      // Kategori mata kuliah milik user yang sedang login
+      match /categories/{categoryId} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+
+    // Dokumen username hanya berisi UID pemilik dan waktu pembuatan.
+    // `get` publik dipakai untuk cek ketersediaan username saat registrasi; `list` dimatikan.
+    match /usernames/{username} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt']);
+      allow update: if request.auth != null
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt']);
+      allow delete: if request.auth != null
+        && resource.data.uid == request.auth.uid;
     }
   }
 }
 ```
+
+### 🛡️ Tips Keamanan untuk Project Firebase Kamu
+
+- Batasi **API key Android** di Google Cloud Console (*APIs & Services → Credentials*) dengan package name dan SHA-1 aplikasi.
+- Jangan pernah memakai rules `allow read, write: if true;` untuk data pribadi.
+- Pertimbangkan **Firebase App Check** (Play Integrity) sebelum aplikasi dibagikan luas.
+- Jika memakai paket Blaze, pasang **budget alert** agar tagihan tidak mengejutkan.
 
 ---
 
@@ -119,6 +171,8 @@ service cloud.firestore {
 users/{uid}
  ├── tasks/        → tugas, deadline, prioritas, sub-tasks, lampiran
  └── categories/   → mata kuliah / kategori
+
+usernames/{username} → { uid, createdAt }  (untuk cek ketersediaan username)
 ```
 
 ---
