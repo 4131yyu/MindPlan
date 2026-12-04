@@ -12,6 +12,7 @@ class TaskCard extends StatefulWidget {
   final ValueChanged<bool>? onToggle;
   final VoidCallback? onSwipeRight; // Swipe right to toggle done
   final VoidCallback? onSwipeLeft; // Swipe left to delete
+  final bool enableSwipe;
 
   const TaskCard({
     super.key,
@@ -22,6 +23,7 @@ class TaskCard extends StatefulWidget {
     this.onToggle,
     this.onSwipeRight,
     this.onSwipeLeft,
+    this.enableSwipe = true,
   });
 
   @override
@@ -87,19 +89,19 @@ class _TaskCardState extends State<TaskCard>
     final actionWidth = 100.0;
 
     return GestureDetector(
-      onHorizontalDragStart: (_) {
+      onHorizontalDragStart: widget.enableSwipe ? (_) {
         if (_animationController.isAnimating) {
           _animationController.stop();
         }
-      },
-      onHorizontalDragUpdate: (details) {
+      } : null,
+      onHorizontalDragUpdate: widget.enableSwipe ? (details) {
         if (_animationController.isAnimating) return;
         setState(() {
           _dragOffset += details.delta.dx;
           _dragOffset = _dragOffset.clamp(-actionWidth, actionWidth);
         });
-      },
-      onHorizontalDragEnd: (details) {
+      } : null,
+      onHorizontalDragEnd: widget.enableSwipe ? (details) {
         if (_dragOffset > dragThreshold) {
           widget.onSwipeRight?.call();
           _animateTo(0);
@@ -109,7 +111,7 @@ class _TaskCardState extends State<TaskCard>
         } else {
           _animateTo(0);
         }
-      },
+      } : null,
       child: AnimatedBuilder(
         animation: _animationController,
         builder: (context, child) {

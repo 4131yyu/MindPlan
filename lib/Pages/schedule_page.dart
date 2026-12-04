@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:project_application_uas/Pages/Task_detail_Page.dart';
 import 'package:project_application_uas/utility/task_card.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
@@ -112,14 +111,14 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
   Widget _buildSfCalendar() {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-          margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+          margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(18.r),
-            border: Border.all(color: scheme.outlineVariant),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: scheme.outlineVariant, width: 1),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(18.r),
+            borderRadius: BorderRadius.circular(16),
             child: SfCalendar(
               view: CalendarView.month,
               controller: _calendarController,
@@ -135,14 +134,14 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                   leadingDatesBackgroundColor: scheme.surfaceContainerLow,
                   trailingDatesBackgroundColor: scheme.surfaceContainerLow,
                 ),
-                agendaItemHeight: 50.h,
+                agendaItemHeight: 50,
                 navigationDirection: MonthNavigationDirection.horizontal,
               ),
               headerStyle: CalendarHeaderStyle(
                 textAlign: TextAlign.center,
                 backgroundColor: scheme.surfaceContainerLow,
                 textStyle: TextStyle(
-                  fontSize: 18.sp,
+                  fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
@@ -150,17 +149,19 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
               viewHeaderStyle: ViewHeaderStyle(
                 backgroundColor: scheme.surfaceContainerLow,
                 dayTextStyle: TextStyle(
-                  fontSize: 14.sp,
+                  fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               selectionDecoration: BoxDecoration(
-                color: scheme.primaryContainer.withValues(alpha: .45),
-                border: Border.all(
-                  color: scheme.primary.withValues(alpha: .45),
+                color: scheme.primary.withValues(
+                  alpha: scheme.brightness == Brightness.dark ? .34 : .16,
                 ),
-                borderRadius: BorderRadius.circular(10.r),
+                border: Border.all(
+                  color: scheme.primary.withValues(alpha: .55),
+                ),
+                borderRadius: BorderRadius.circular(12),
               ),
               todayHighlightColor: scheme.primary,
               cellBorderColor: scheme.outlineVariant.withValues(alpha: .65),
@@ -183,19 +184,22 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                 final TaskAppointment appointment = details.appointments.first;
                 return Container(
                       margin: EdgeInsets.symmetric(
-                        horizontal: 1.w,
-                        vertical: 0.5.h,
+                        horizontal: 1,
+                        vertical: 0.5,
                       ),
                       decoration: BoxDecoration(
                         color: appointment.color,
-                        borderRadius: BorderRadius.circular(3.r),
+                        borderRadius: BorderRadius.circular(3),
                       ),
                       child: Center(
                         child: Text(
                           appointment.task.title,
                           style: TextStyle(
-                            color: const Color(0xFFCFD5DF),
-                            fontSize: 8.sp,
+                            color:
+                                appointment.color.computeLuminance() < .42
+                                    ? Colors.white
+                                    : scheme.onSurface,
+                            fontSize: 8,
                             fontWeight: FontWeight.w500,
                           ),
                           maxLines: 1,
@@ -228,6 +232,10 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
 
                 final isToday = cellDate.isAtSameMomentAs(today);
                 final isSelected = cellDate.isAtSameMomentAs(selectedDate);
+                final highlightedDateTextColor =
+                    scheme.brightness == Brightness.dark
+                        ? Colors.white
+                        : Colors.black;
                 final isCurrentMonth =
                     details.date.month ==
                     _calendarController.displayDate!.month;
@@ -236,9 +244,17 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                       decoration: BoxDecoration(
                         color:
                             isSelected
-                                ? scheme.primaryContainer.withValues(alpha: .58)
+                                ? scheme.primary.withValues(
+                                  alpha: scheme.brightness == Brightness.dark
+                                      ? .34
+                                      : .16,
+                                )
                                 : isToday
-                                ? scheme.primaryContainer.withValues(alpha: .24)
+                                ? scheme.primary.withValues(
+                                  alpha: scheme.brightness == Brightness.dark
+                                      ? .24
+                                      : .10,
+                                )
                                 : Colors.transparent,
                         border:
                             isSelected
@@ -253,10 +269,10 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                                   width: 0.5,
                                 ),
                         borderRadius:
-                            isSelected ? BorderRadius.circular(4.r) : null,
+                            isSelected ? BorderRadius.circular(4) : null,
                       ),
                       child: Padding(
-                        padding: EdgeInsets.all(2.w),
+                        padding: EdgeInsets.all(2),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           mainAxisSize: MainAxisSize.min,
@@ -265,38 +281,33 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                               child: Text(
                                 details.date.day.toString(),
                                 style: TextStyle(
-                                  fontSize: 12.sp,
+                                  fontSize: 12,
                                   fontWeight:
                                       isToday || isSelected
                                           ? FontWeight.bold
                                           : FontWeight.normal,
-                                  color:
-                                      isCurrentMonth
-                                          ? (isSelected
-                                              ? Theme.of(
-                                                context,
-                                              ).colorScheme.primary
-                                              : Theme.of(
-                                                context,
-                                              ).colorScheme.onSurface)
+                                  color: isSelected || isToday
+                                      ? highlightedDateTextColor
+                                      : isCurrentMonth
+                                          ? scheme.onSurface
                                           : scheme.onSurfaceVariant.withValues(
-                                            alpha: .45,
-                                          ),
+                                              alpha: .45,
+                                            ),
                                 ),
                                 overflow: TextOverflow.clip,
                               ),
                             ),
                             if (tasksForDate.isNotEmpty) ...[
-                              SizedBox(height: 1.h),
+                              SizedBox(height: 1),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children:
                                     tasksForDate.take(3).map((task) {
                                       return Container(
-                                            width: 5.w,
-                                            height: 5.h,
+                                            width: 5,
+                                            height: 5,
                                             margin: EdgeInsets.symmetric(
-                                              horizontal: 0.5.w,
+                                              horizontal: 0.5,
                                             ),
                                             decoration: BoxDecoration(
                                               color: _getTaskColor(task),
@@ -321,7 +332,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                                 Text(
                                       '+${tasksForDate.length - 3}',
                                       style: TextStyle(
-                                        fontSize: 7.sp,
+                                        fontSize: 7,
                                         color: scheme.onSurfaceVariant,
                                       ),
                                     )
@@ -360,40 +371,40 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
 
     return Container(
           margin: EdgeInsets.only(
-            left: 16.w,
-            right: 16.w,
-            top: 8.h,
-            bottom: 16.h,
+            left: 16,
+            right: 16,
+            top: 8,
+            bottom: 16,
           ),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(18.r),
-            border: Border.all(color: scheme.outlineVariant),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: scheme.outlineVariant, width: 1),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Header - Fixed
               Container(
-                padding: EdgeInsets.all(16.w),
+                padding: EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerLow,
                   borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(18.r),
-                    topRight: Radius.circular(18.r),
+                    topLeft: Radius.circular(16),
+                    topRight: Radius.circular(16),
                   ),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.schedule, color: scheme.primary, size: 20.sp)
+                    Icon(Icons.schedule, color: scheme.primary, size: 20)
                         .animate()
                         .fadeIn(duration: 400.ms)
                         .rotate(duration: 600.ms, delay: 200.ms),
-                    SizedBox(width: 8.w),
+                    SizedBox(width: 8),
                     Text(
                           'Tugas ${_formatDate(_selectedDate)}',
                           style: TextStyle(
-                            fontSize: 14.sp,
+                            fontSize: 14,
                             fontWeight: FontWeight.bold,
                             color: scheme.onSurface,
                           ),
@@ -405,7 +416,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                     Text(
                           '${tasks.length} tugas',
                           style: TextStyle(
-                            fontSize: 12.sp,
+                            fontSize: 12,
                             color: scheme.onSurfaceVariant,
                           ),
                         )
@@ -421,13 +432,13 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                 child:
                     tasks.isEmpty
                         ? Container(
-                          padding: EdgeInsets.all(32.w),
+                          padding: EdgeInsets.all(32),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(
                                     Icons.event_note,
-                                    size: 48.sp,
+                                    size: 48,
                                     color: Colors.grey.shade300,
                                   )
                                   .animate()
@@ -438,12 +449,12 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                                   )
                                   .then()
                                   .shake(duration: 500.ms),
-                              SizedBox(height: 8.h),
+                              SizedBox(height: 8),
                               Text(
                                     'Tidak ada tugas',
                                     style: TextStyle(
                                       color: Colors.grey.shade500,
-                                      fontSize: 14.sp,
+                                      fontSize: 14,
                                     ),
                                   )
                                   .animate()
@@ -453,15 +464,16 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                           ),
                         )
                         : ListView.builder(
-                          padding: EdgeInsets.symmetric(vertical: 8.h),
+                          padding: EdgeInsets.symmetric(vertical: 8),
                           physics: const AlwaysScrollableScrollPhysics(),
                           itemCount: tasks.length,
                           itemBuilder: (context, index) {
                             final task = tasks[index];
                             return Padding(
-                              padding: EdgeInsets.only(bottom: 4.h),
+                              padding: EdgeInsets.only(bottom: 4),
                               child: TaskCard(
                                     task: task,
+                                    enableSwipe: false,
                                     onDelete: () {
                                       _showDeleteConfirmation(task);
                                     },
@@ -586,12 +598,12 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
     final scheme = Theme.of(context).colorScheme;
 
     return Container(
-          margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-          padding: EdgeInsets.all(16.w),
+          margin: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(18.r),
-            border: Border.all(color: scheme.outlineVariant),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: scheme.outlineVariant, width: 1),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -618,18 +630,18 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
     return Column(
       children: [
         Container(
-          padding: EdgeInsets.all(9.sp),
+          padding: EdgeInsets.all(9),
           decoration: BoxDecoration(
             color: scheme.primaryContainer,
-            borderRadius: BorderRadius.circular(12.r),
+            borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, color: scheme.primary, size: 20.sp),
+          child: Icon(icon, color: scheme.primary, size: 20),
         ),
-        SizedBox(height: 4.h),
+        SizedBox(height: 4),
         Text(
               value.toString(),
               style: TextStyle(
-                fontSize: 18.sp,
+                fontSize: 18,
                 fontWeight: FontWeight.bold,
                 color: scheme.onSurface,
               ),
@@ -640,7 +652,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
             .then(),
         Text(
               label,
-              style: TextStyle(fontSize: 10.sp, color: scheme.onSurfaceVariant),
+              style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
             )
             .animate()
             .fadeIn(duration: 600.ms, delay: 400.ms)
@@ -653,13 +665,15 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      body: Column(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
         children: [
           // Fixed top section
           SingleChildScrollView(
                 child: Column(
                   children: [
-                    SizedBox(height: 16.h),
+                    SizedBox(height: 18),
                     _buildQuickStats(),
                     _buildSfCalendar(),
                   ],
@@ -680,6 +694,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                 ),
           ),
         ],
+        ),
       ),
     );
   }

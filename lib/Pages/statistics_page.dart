@@ -34,7 +34,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
           onRefresh: () async {},
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 112),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 112),
             children: [
               Row(
                 children: [
@@ -57,6 +57,10 @@ class _StatisticsPageState extends State<StatisticsPage> {
                   ),
                 ],
               ),
+              if (stats.total == 0) ...[
+                const SizedBox(height: 16),
+                const _EmptyStatisticsState(),
+              ],
               const SizedBox(height: 18),
               _Hero(stats: stats),
               const SizedBox(height: 16),
@@ -137,6 +141,43 @@ class _StatisticsPageState extends State<StatisticsPage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _EmptyStatisticsState extends StatelessWidget {
+  const _EmptyStatisticsState();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant, width: 1),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.insights_outlined, size: 32, color: scheme.primary),
+          const SizedBox(height: 10),
+          Text(
+            'Statistik akan muncul di sini',
+            style: TextStyle(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Tambahkan tugas untuk mulai melihat progres dan analisis.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
+        ],
       ),
     );
   }
@@ -275,8 +316,8 @@ class _Hero extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: color.primaryContainer,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: color.primary.withValues(alpha: .12)),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: color.outlineVariant, width: 1),
       ),
       child: Row(
         children: [
@@ -386,7 +427,8 @@ class _Quest extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: c.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.outlineVariant, width: 1),
       ),
       child: Row(
         children: [
@@ -394,7 +436,7 @@ class _Quest extends StatelessWidget {
             padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
               color: c.primaryContainer,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               Icons.local_fire_department_rounded,
@@ -658,7 +700,7 @@ class _BadgeLabel extends StatelessWidget {
       label,
       style: TextStyle(
         fontSize: 9,
-        color: isDark ? const Color(0xFFCFD5DF) : const Color(0xFF24292F),
+        color: isDark ? const Color(0xFF24292F) : const Color(0xFFCFD5DF),
         fontWeight: FontWeight.bold,
         shadows: [
           Shadow(
@@ -807,6 +849,15 @@ class _Card extends StatelessWidget {
   const _Card({required this.title, required this.child, this.subtitle});
   @override
   Widget build(BuildContext context) => Card(
+    elevation: 0,
+    color: Theme.of(context).colorScheme.surfaceContainerLow,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(
+        color: Theme.of(context).colorScheme.outlineVariant,
+        width: 1,
+      ),
+    ),
     child: Padding(
       padding: const EdgeInsets.all(17),
       child: Column(
@@ -846,7 +897,7 @@ class _Pill extends StatelessWidget {
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: .12)),
       ),
       child: Column(

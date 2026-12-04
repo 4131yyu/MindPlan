@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:project_application_uas/utility/notification.dart';
 import '../utility/task_attachment_picker.dart';
@@ -282,7 +281,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 820),
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 32.h),
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 32),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -294,7 +293,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                         currentTask.isDone ? TextDecoration.lineThrough : null,
                   ),
                 ),
-                SizedBox(height: 12.h),
+                SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -336,7 +335,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                     ),
                   ],
                 ),
-                SizedBox(height: 22.h),
+                SizedBox(height: 22),
                 _DetailSectionCard(
                   title:
                       currentTask.notesOrLink?.isNotEmpty == true
@@ -351,7 +350,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   ),
                 ),
                 if (currentTask.subtasks.isNotEmpty) ...[
-                  SizedBox(height: 16.h),
+                  SizedBox(height: 16),
                   _DetailSectionCard(
                     title: 'Checklist pengerjaan',
                     icon: Icons.checklist_rounded,
@@ -361,22 +360,22 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                             final index = entry.key;
                             final subtask = entry.value;
                             return Padding(
-                              padding: EdgeInsets.only(bottom: 8.h),
+                              padding: EdgeInsets.only(bottom: 8),
                               child: Container(
                                 width: double.infinity,
                                 padding: EdgeInsets.symmetric(
-                                  horizontal: 12.w,
-                                  vertical: 10.h,
+                                  horizontal: 12,
+                                  vertical: 10,
                                 ),
                                 decoration: BoxDecoration(
                                   color: scheme.surface,
-                                  borderRadius: BorderRadius.circular(12.r),
+                                  borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
                                     color: scheme.outlineVariant,
                                   ),
                                 ),
                                 child: InkWell(
-                                  borderRadius: BorderRadius.circular(12.r),
+                                  borderRadius: BorderRadius.circular(12),
                                   onTap: () => _toggleSubtaskAt(index),
                                   child: Row(
                                     children: [
@@ -390,7 +389,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                                                 : scheme.onSurfaceVariant,
                                         size: 20,
                                       ),
-                                      SizedBox(width: 10.w),
+                                      SizedBox(width: 10),
                                       Expanded(
                                         child: Text(
                                           subtask.title,
@@ -416,7 +415,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   ),
                 ],
                 if (attachments.isNotEmpty) ...[
-                  SizedBox(height: 16.h),
+                  SizedBox(height: 16),
                   _DetailSectionCard(
                     title: 'Lampiran (${attachments.length})',
                     icon: Icons.photo_library_outlined,
@@ -430,18 +429,18 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                                     .clamp(130.0, 360.0)
                                     .toDouble();
                             return InkWell(
-                              borderRadius: BorderRadius.circular(12.r),
+                              borderRadius: BorderRadius.circular(12),
                               onTap:
                                   () => _showImageViewer(
                                     entry.value,
                                     entry.key + 1,
                                   ),
                               child: ClipRRect(
-                                borderRadius: BorderRadius.circular(12.r),
+                                borderRadius: BorderRadius.circular(12),
                                 child: TaskAttachmentPicker.image(
                                   entry.value,
                                   width: imageWidth,
-                                  height: 150.h,
+                                  height: 150,
                                   fit: BoxFit.cover,
                                 ),
                               ),
@@ -450,7 +449,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                     ),
                   ),
                 ],
-                SizedBox(height: 24.h),
+                SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
@@ -464,22 +463,22 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                           currentTask.isDone
                               ? scheme.onSecondaryContainer
                               : scheme.onPrimary,
-                      padding: EdgeInsets.symmetric(vertical: 16.h),
+                      padding: EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14.r),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       elevation: 0,
                     ),
                     icon: Icon(
                       currentTask.isDone ? Icons.undo : Icons.check,
-                      size: 20.sp,
+                      size: 20,
                     ),
                     label: Text(
                       currentTask.isDone
                           ? 'Tandai Belum Selesai'
                           : 'Tandai Selesai',
                       style: TextStyle(
-                        fontSize: 16.sp,
+                        fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -506,21 +505,21 @@ class _DetailPill extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final foreground = color ?? scheme.onSurfaceVariant;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 11.w, vertical: 7.h),
+      padding: EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
         color: foreground.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(24.r),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15.sp, color: foreground),
-          SizedBox(width: 6.w),
+          Icon(icon, size: 15, color: foreground),
+          SizedBox(width: 6),
           Text(
             label,
             style: TextStyle(
               color: foreground,
-              fontSize: 12.sp,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -546,19 +545,20 @@ class _DetailSectionCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Card(
       color: scheme.surfaceContainerLow,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18.r),
-        side: BorderSide(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: scheme.outlineVariant, width: 1),
       ),
       child: Padding(
-        padding: EdgeInsets.all(16.sp),
+        padding: EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(icon, size: 19.sp, color: scheme.primary),
-                SizedBox(width: 8.w),
+                Icon(icon, size: 19, color: scheme.primary),
+                SizedBox(width: 8),
                 Text(
                   title,
                   style: Theme.of(
@@ -567,7 +567,7 @@ class _DetailSectionCard extends StatelessWidget {
                 ),
               ],
             ),
-            SizedBox(height: 14.h),
+            SizedBox(height: 14),
             child,
           ],
         ),
