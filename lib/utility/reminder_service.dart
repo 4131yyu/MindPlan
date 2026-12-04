@@ -43,17 +43,43 @@ class ReminderService {
     );
 
     await _plugin.initialize(settings: settings);
+    _initialized = true;
+  }
+
+  /// Requests notification permission only after an explicit user action.
+  Future<bool> requestNotificationPermission() async {
+    if (kIsWeb) return false;
+    if (!_initialized) await init();
 
     if (defaultTargetPlatform == TargetPlatform.android) {
-      final androidPlugin = _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >();
-      await androidPlugin?.requestNotificationsPermission();
-      await androidPlugin?.requestExactAlarmsPermission();
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+      return await androidPlugin?.requestNotificationsPermission() ?? true;
     }
-
-    _initialized = true;
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final iosPlugin = _plugin.resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin
+      >();
+      return await iosPlugin?.requestPermissions(
+            alert: true,
+            badge: true,
+            sound: true,
+          ) ??
+          false;
+    }
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      final macPlugin = _plugin.resolvePlatformSpecificImplementation<
+        MacOSFlutterLocalNotificationsPlugin
+      >();
+      return await macPlugin?.requestPermissions(
+            alert: true,
+            badge: true,
+            sound: true,
+          ) ??
+          false;
+    }
+    return true;
   }
 
   Future<void> scheduleTaskReminder({

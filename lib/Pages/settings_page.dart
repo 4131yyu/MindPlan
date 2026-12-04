@@ -5,6 +5,9 @@ import '../utility/task_data.dart';
 import '../utility/task_model.dart';
 import '../utility/reminder_service.dart';
 import '../utility/user_session.dart';
+import '../utility/notification.dart';
+import '../services/auth_service.dart';
+import '../utility/notification.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -16,6 +19,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   bool _taskRemindersEnabled = true;
   bool _isUpdatingReminders = false;
+  bool _isDeletingAccount = false;
 
   @override
   void initState() {
@@ -35,6 +39,31 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _setTaskRemindersEnabled(bool enabled) async {
+    if (enabled) {
+      setState(() => _isUpdatingReminders = true);
+      var permissionGranted = false;
+      try {
+        permissionGranted =
+            await ReminderService.instance.requestNotificationPermission();
+      } catch (error) {
+        debugPrint('Permintaan izin notifikasi gagal: $error');
+      }
+      if (!mounted) return;
+      if (!permissionGranted) {
+        setState(() {
+          _taskRemindersEnabled = false;
+          _isUpdatingReminders = false;
+        });
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.setBool(taskRemindersEnabledPreferenceKey, false);
+        if (!mounted) return;
+        NotificationHelper.showWarning(
+          context: context,
+          message: 'Izin notifikasi ditolak. Aktifkan izin dari pengaturan perangkat untuk memakai pengingat.',
+        );
+        return;
+      }
+    }
     setState(() {
       _taskRemindersEnabled = enabled;
       _isUpdatingReminders = true;
@@ -268,6 +297,14 @@ class _SettingsPageState extends State<SettingsPage> {
                     subtitle: const Text('Keluar dari akun Anda'),
                     onTap: () => _showLogoutConfirmation(context),
                   ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.delete_forever_outlined, color: Color(0xFFB85C62)),
+                    title: const Text('Hapus Akun Permanen', style: TextStyle(color: Color(0xFFB85C62))),
+                    subtitle: const Text('Hapus akun dan seluruh data secara permanen'),
+                    enabled: !_isDeletingAccount,
+                    onTap: _isDeletingAccount ? null : _showDeleteAccountConfirmation,
+                  ),
                 ],
               ],
             ),
@@ -357,6 +394,45 @@ class _SettingsPageState extends State<SettingsPage> {
     await UserSession.instance.logout();
     if (!context.mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+  }
+
+  Future<void> _showDeleteAccountConfirmation() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus akun secara permanen?'),
+        content: const Text('Semua tugas, kategori, dan data akun akan dihapus. Tindakan ini tidak dapat dibatalkan.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB85C62)),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus permanen'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _isDeletingAccount = true);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    try {
+      await AuthService().deleteAccount();
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+    } catch (error) {
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      setState(() => _isDeletingAccount = false);
+      NotificationHelper.showError(
+        context: context,
+        message: AuthService.messageFor(error),
+      );
+    }
   }
 
   String _label(ThemeMode mode) => switch (mode) {
