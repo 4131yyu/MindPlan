@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utility/user_session.dart';
 import '../utility/task_data.dart';
@@ -78,6 +79,7 @@ class AuthService {
                 : normalizedUsername,
         'createdAt': FieldValue.serverTimestamp(),
       });
+      await user.sendEmailVerification();
       await _syncSession(
         user,
         username: normalizedUsername,
@@ -132,6 +134,39 @@ class AuthService {
     return credential;
   }
 
+  Future<void> sendEmailVerification() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthInputException('Sesi login tidak ditemukan.');
+    }
+    if (user.emailVerified) return;
+    await user.sendEmailVerification();
+  }
+
+  Future<bool> checkEmailVerified() async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+    await user.reload();
+    return _auth.currentUser?.emailVerified ?? false;
+  }
+
+  Future<void> completeVerifiedEmailSignIn() async {
+    final user = _auth.currentUser;
+    if (user == null || !user.emailVerified) {
+      throw const AuthInputException('Email belum terverifikasi.');
+    }
+    await _syncSession(user);
+  }
+
+  Future<void> signOut() async {
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {
+      // A Google session may not exist for email/password accounts.
+    }
+    await UserSession.instance.logout();
+  }
+
   Future<UserCredential> signInWithGoogle() async {
     late final UserCredential result;
     if (kIsWeb) {
@@ -152,6 +187,60 @@ class AuthService {
     final user = result.user;
     if (user != null) await _syncSession(user);
     return result;
+  }
+
+  /// Permanently removes the active account and its user-owned data.
+  Future<void> deleteAccount() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthInputException('Tidak ada akun yang sedang login.');
+    }
+    final uid = user.uid;
+    final profileRef = _firestore.collection('users').doc(uid);
+    final profileSnapshot = await profileRef.get();
+    final username = profileSnapshot.data()?['username']?.toString().trim();
+
+    Future<void> clearCollection(CollectionReference<Map<String, dynamic>> collection) async {
+      while (true) {
+        final snapshot = await collection.limit(450).get();
+        if (snapshot.docs.isEmpty) break;
+        final batch = _firestore.batch();
+        for (final document in snapshot.docs) {
+          batch.delete(document.reference);
+        }
+        await batch.commit();
+      }
+    }
+
+    await clearCollection(profileRef.collection('tasks'));
+    await clearCollection(profileRef.collection('categories'));
+    final usernameRef = username == null || username.isEmpty
+        ? null
+        : _firestore.collection('usernames').doc(username);
+    final batch = _firestore.batch();
+    batch.delete(profileRef);
+    if (usernameRef != null) batch.delete(usernameRef);
+    await batch.commit();
+
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (error) {
+      if (error.code == 'requires-recent-login') {
+        throw const AuthInputException(
+          'Untuk keamanan, silakan login ulang terlebih dahulu sebelum menghapus akun.',
+        );
+      }
+      rethrow;
+    }
+
+    await UserSession.instance.logout();
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {
+      // Google sign-out may be unavailable when this account used another provider.
+    }
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove('mindplan.firstLoginDate');
   }
 
   Future<void> _syncSession(User user, {String? username, String? name}) async {

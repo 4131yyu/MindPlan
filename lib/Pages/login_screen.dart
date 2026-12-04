@@ -48,6 +48,12 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _isLoading = true);
       try {
         await AuthService().loginWithEmail(username, password);
+        final verified = await AuthService().checkEmailVerified();
+        if (!verified) {
+          if (!mounted) return;
+          Navigator.pushReplacementNamed(context, '/verify-email');
+          return;
+        }
         await migrateUnownedTasksToActiveUser();
         String currentUserName = UserSession.instance.currentFullName;
         if (!mounted) return;

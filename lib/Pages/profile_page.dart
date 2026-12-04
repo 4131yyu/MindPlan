@@ -292,8 +292,8 @@ class _ProfilePageState extends State<ProfilePage>
       padding: EdgeInsets.all(22.sp),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(22.r),
-        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(16.r),
+        border: Border.all(color: scheme.outlineVariant, width: 1),
       ),
       child: Column(
         children: [
@@ -503,8 +503,10 @@ class _ProfilePageState extends State<ProfilePage>
             _showLogoutDialog(context);
           },
           style: ElevatedButton.styleFrom(
-            backgroundColor: scheme.errorContainer,
-            foregroundColor: scheme.onErrorContainer,
+            backgroundColor: scheme.surfaceContainerLow,
+            foregroundColor: scheme.onSurface,
+            elevation: 0,
+            side: BorderSide(color: scheme.outlineVariant),
             padding: EdgeInsets.symmetric(vertical: 16.h),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14.r),
@@ -884,8 +886,8 @@ class _StatCard extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 13.h),
       decoration: BoxDecoration(
         color: color.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(16.r),
+        border: Border.all(color: scheme.outlineVariant, width: 1),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,

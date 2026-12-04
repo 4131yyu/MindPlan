@@ -4,6 +4,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'login_screen.dart';
 import 'main_page.dart';
 import '../utility/user_session.dart';
+import 'email_verification_page.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -23,7 +25,13 @@ class _SplashScreenState extends State<SplashScreen> {
     await Future<void>.delayed(const Duration(milliseconds: 1700));
     if (!mounted) return;
 
-    final destination = UserSession.instance.isLoggedIn
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    final isUnverifiedEmail = firebaseUser != null &&
+        firebaseUser.providerData.any((provider) => provider.providerId == 'password') &&
+        !firebaseUser.emailVerified;
+    final destination = isUnverifiedEmail
+        ? const EmailVerificationPage()
+        : UserSession.instance.isLoggedIn
         ? const MainPage()
         : const LoginScreen();
     Navigator.pushReplacement(

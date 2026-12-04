@@ -58,9 +58,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
         if (!mounted) return;
         NotificationHelper.showSuccess(
           context: context,
-          message: "Registrasi berhasil! Selamat datang di MindPlan.",
+          message: "Akun dibuat. Silakan verifikasi email untuk melanjutkan.",
         );
-        Navigator.pushNamedAndRemoveUntil(context, '/home', (_) => false);
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          '/verify-email',
+          (_) => false,
+        );
       } catch (error) {
         if (!mounted) return;
         NotificationHelper.showError(

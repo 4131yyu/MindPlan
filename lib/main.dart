@@ -14,6 +14,7 @@ import 'utility/user_data.dart';
 import 'utility/user_session.dart';
 import 'utility/reminder_service.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'Pages/email_verification_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -63,6 +64,7 @@ class ProjectApp extends StatelessWidget {
                   '/home': (context) => const MainPage(),
                   '/login': (context) => const LoginScreen(),
                   '/register': (context) => const RegisterScreen(),
+                  '/verify-email': (context) => const EmailVerificationPage(),
                   '/profile': (context) => const ProfilePage(),
                 },
               ),
