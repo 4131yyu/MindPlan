@@ -7,7 +7,6 @@ import '../utility/reminder_service.dart';
 import '../utility/user_session.dart';
 import '../utility/notification.dart';
 import '../services/auth_service.dart';
-import '../utility/notification.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
