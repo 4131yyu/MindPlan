@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:project_application_uas/utility/notification.dart';
 import '../services/auth_service.dart';
+import '../utility/themed_surface.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -95,39 +95,42 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return GestureDetector(
+    return ThemedScaffoldBackground(
+      child: GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
       },
       child: Scaffold(
-        backgroundColor: colorScheme.surface,
+        backgroundColor: Colors.transparent,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 24.h),
+                padding: EdgeInsets.symmetric(horizontal: 24, vertical: 24),
                 child: SingleChildScrollView(
-                  child: Form(
+                  child: ThemedCard(
+                    padding: const EdgeInsets.all(20),
+                    child: Form(
                     key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SizedBox(height: 8.h),
+                        SizedBox(height: 8),
                         Center(
                           child: Container(
                                 decoration: BoxDecoration(
                                   color: colorScheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(20.r),
+                                  borderRadius: BorderRadius.circular(20),
                                 ),
-                                height: 68.r,
-                                width: 68.r,
+                                height: 68,
+                                width: 68,
                                 child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(20.r),
+                                  borderRadius: BorderRadius.circular(20),
                                   child: Image.asset(
                                     'assets/icons/1024.png',
-                                    width: 68.r,
-                                    height: 68.r,
+                                    width: 68,
+                                    height: 68,
                                     fit: BoxFit.contain,
                                   ),
                                 ),
@@ -140,28 +143,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               )
                               .slideY(begin: 0.4, end: 0, duration: 800.ms),
                         ),
-                        SizedBox(height: 20.h),
+                        SizedBox(height: 20),
                         Center(
                           child: Text(
                             'MindPlan',
                             style: TextStyle(
-                              fontSize: 28.sp,
+                              fontSize: 28,
                               fontWeight: FontWeight.bold,
                               color: colorScheme.onSurface,
                             ),
                           ),
                         ),
-                        SizedBox(height: 8.h),
+                        SizedBox(height: 8),
                         Center(
                           child: Text(
                             'Daftar akun baru untuk memulai',
                             style: TextStyle(
-                              fontSize: 14.sp,
+                              fontSize: 14,
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),
-                        SizedBox(height: 32.h),
+                        SizedBox(height: 32),
 
                         // Nama Lengkap Field
                         Text(
@@ -171,7 +174,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        SizedBox(height: 12.h),
+                        SizedBox(height: 12),
                         TextFormField(
                               controller: fullNameController,
                               focusNode: fullNameFocusNode,
@@ -195,7 +198,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                                 hintStyle: TextStyle(
-                                  fontSize: 16.sp,
+                                  fontSize: 16,
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -204,7 +207,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             .animate()
                             .fadeIn(duration: 500.ms)
                             .slideY(begin: 0.3, end: 0),
-                        SizedBox(height: 16.h),
+                        SizedBox(height: 16),
 
                         Text(
                           'Email',
@@ -213,7 +216,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        SizedBox(height: 12.h),
+                        SizedBox(height: 12),
                         TextFormField(
                               controller: emailController,
                               focusNode: emailFocusNode,
@@ -244,7 +247,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             .animate()
                             .fadeIn(duration: 550.ms)
                             .slideY(begin: 0.3, end: 0),
-                        SizedBox(height: 16.h),
+                        SizedBox(height: 16),
 
                         // Username Field
                         Text(
@@ -254,7 +257,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        SizedBox(height: 12.h),
+                        SizedBox(height: 12),
                         TextFormField(
                               controller: usernameController,
                               focusNode: usernameFocusNode,
@@ -285,7 +288,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                                 hintStyle: TextStyle(
-                                  fontSize: 16.sp,
+                                  fontSize: 16,
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -293,7 +296,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             .animate()
                             .fadeIn(duration: 600.ms)
                             .slideY(begin: 0.3, end: 0),
-                        SizedBox(height: 16.h),
+                        SizedBox(height: 16),
                         // Password Field
                         Text(
                           'Password',
@@ -302,7 +305,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        SizedBox(height: 12.h),
+                        SizedBox(height: 12),
                         TextFormField(
                               controller: passwordController,
                               focusNode: passwordFocusNode,
@@ -327,7 +330,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 'Masukkan Password Anda!',
                               ).copyWith(
                                 hintStyle: TextStyle(
-                                  fontSize: 16.sp,
+                                  fontSize: 16,
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                                 prefixIcon: Icon(
@@ -352,7 +355,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             .animate()
                             .fadeIn(duration: 700.ms)
                             .slideY(begin: 0.3, end: 0),
-                        SizedBox(height: 16.h),
+                        SizedBox(height: 16),
 
                         // Confirm Password Field
                         Text(
@@ -362,7 +365,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        SizedBox(height: 12.h),
+                        SizedBox(height: 12),
                         TextFormField(
                               controller: confirmPasswordController,
                               focusNode: confirmPasswordFocusNode,
@@ -382,7 +385,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 'Konfirmasi Password Anda!',
                               ).copyWith(
                                 hintStyle: TextStyle(
-                                  fontSize: 16.sp,
+                                  fontSize: 16,
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                                 prefixIcon: Icon(
@@ -408,7 +411,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             .animate()
                             .fadeIn(duration: 800.ms)
                             .slideY(begin: 0.3, end: 0),
-                        SizedBox(height: 24.h),
+                        SizedBox(height: 24),
 
                         // Register Button
                         SizedBox(
@@ -418,17 +421,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: colorScheme.primary,
                               foregroundColor: colorScheme.onPrimary,
-                              padding: EdgeInsets.symmetric(vertical: 16.h),
+                              padding: EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12.r),
+                                borderRadius: BorderRadius.circular(12),
                               ),
                               elevation: 0,
                             ),
                             child:
                                 _isLoading
                                     ? SizedBox(
-                                      width: 20.r,
-                                      height: 20.r,
+                                      width: 20,
+                                      height: 20,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
                                         color: colorScheme.onPrimary,
@@ -438,12 +441,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       'Daftar',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
-                                        fontSize: 16.sp,
+                                        fontSize: 16,
                                       ),
                                     ),
                           ),
                         ),
-                        SizedBox(height: 24.h),
+                        SizedBox(height: 24),
 
                         // Back to Login
                         Row(
@@ -464,12 +467,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ],
                     ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -482,26 +487,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
       fillColor: colorScheme.surfaceContainerHighest,
       hintStyle: TextStyle(color: colorScheme.onSurfaceVariant),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colorScheme.outlineVariant),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colorScheme.outlineVariant),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colorScheme.error),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colorScheme.error, width: 1.5),
       ),
-      contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     );
   }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:project_application_uas/Pages/main_page.dart';
 // import 'HomePage.dart';
 import 'register_screen.dart';
@@ -8,6 +7,7 @@ import 'package:project_application_uas/utility/user_session.dart';
 import 'package:project_application_uas/utility/notification.dart';
 import 'package:project_application_uas/utility/task_data.dart';
 import 'package:project_application_uas/services/auth_service.dart';
+import '../utility/themed_surface.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -129,39 +129,42 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return GestureDetector(
+    return ThemedScaffoldBackground(
+      child: GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
       },
       child: Scaffold(
-        backgroundColor: colorScheme.surface,
+        backgroundColor: Colors.transparent,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 24.h),
+                padding: EdgeInsets.symmetric(horizontal: 24, vertical: 24),
                 child: SingleChildScrollView(
-                  child: Form(
+                  child: ThemedCard(
+                    padding: const EdgeInsets.all(20),
+                    child: Form(
                     key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SizedBox(height: 8.h),
+                        SizedBox(height: 8),
                         Center(
                           child: Container(
                                 decoration: BoxDecoration(
                                   color: colorScheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(20.r),
+                                  borderRadius: BorderRadius.circular(20),
                                 ),
-                                height: 68.r,
-                                width: 68.r,
+                                height: 68,
+                                width: 68,
                                 child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(20.r),
+                                  borderRadius: BorderRadius.circular(20),
                                   child: Image.asset(
                                     'assets/icons/1024.png',
-                                    width: 68.r,
-                                    height: 68.r,
+                                    width: 68,
+                                    height: 68,
                                     fit: BoxFit.contain,
                                   ),
                                 ),
@@ -174,28 +177,28 @@ class _LoginScreenState extends State<LoginScreen> {
                               )
                               .slideY(begin: 0.4, end: 0, duration: 800.ms),
                         ),
-                        SizedBox(height: 20.h),
+                        SizedBox(height: 20),
                         Center(
                           child: Text(
                             'MindPlan',
                             style: TextStyle(
-                              fontSize: 28.sp,
+                              fontSize: 28,
                               fontWeight: FontWeight.bold,
                               color: colorScheme.onSurface,
                             ),
                           ),
                         ),
-                        SizedBox(height: 8.h),
+                        SizedBox(height: 8),
                         Center(
                           child: Text(
                             'Silahkan login untuk melanjutkan.',
                             style: TextStyle(
-                              fontSize: 14.sp,
+                              fontSize: 14,
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),
-                        SizedBox(height: 32.h),
+                        SizedBox(height: 32),
                         Text(
                           'Email',
                           style: TextStyle(
@@ -203,7 +206,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        SizedBox(height: 12.h),
+                        SizedBox(height: 12),
                         TextFormField(
                               controller: usernameController,
                               focusNode: usernameFocusNode,
@@ -231,7 +234,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                                 hintStyle: TextStyle(
-                                  fontSize: 16.sp,
+                                  fontSize: 16,
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -239,7 +242,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             .animate()
                             .fadeIn(duration: 500.ms)
                             .slideY(begin: 0.3, end: 0),
-                        SizedBox(height: 16.h),
+                        SizedBox(height: 16),
                         Text(
                           'Password',
                           style: TextStyle(
@@ -247,7 +250,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        SizedBox(height: 12.h),
+                        SizedBox(height: 12),
                         TextFormField(
                               controller: passwordController,
                               focusNode: passwordFocusNode,
@@ -266,7 +269,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 'Masukkan Password Anda!',
                               ).copyWith(
                                 hintStyle: TextStyle(
-                                  fontSize: 16.sp,
+                                  fontSize: 16,
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                                 prefixIcon: Icon(
@@ -291,9 +294,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             .animate()
                             .fadeIn(duration: 600.ms)
                             .slideY(begin: 0.3, end: 0),
-                        SizedBox(height: 24.h),
+                        SizedBox(height: 24),
                         SizedBox(
-                          height: 56.h,
+                          height: 56,
                           width: double.infinity,
                           child: ElevatedButton(
                             onPressed:
@@ -303,17 +306,17 @@ class _LoginScreenState extends State<LoginScreen> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: colorScheme.primary,
                               foregroundColor: colorScheme.onPrimary,
-                              padding: EdgeInsets.symmetric(vertical: 16.h),
+                              padding: EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12.r),
+                                borderRadius: BorderRadius.circular(12),
                               ),
                               elevation: 0,
                             ),
                             child:
                                 _isLoading
                                     ? SizedBox(
-                                      width: 20.r,
-                                      height: 20.r,
+                                      width: 20,
+                                      height: 20,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
                                         color: colorScheme.onPrimary,
@@ -323,12 +326,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                       'Login',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
-                                        fontSize: 16.sp,
+                                        fontSize: 16,
                                       ),
                                     ),
                           ),
                         ),
-                        SizedBox(height: 24.h),
+                        SizedBox(height: 24),
                         OutlinedButton.icon(
                           onPressed:
                               _isLoading || _isGoogleLoading
@@ -337,8 +340,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           icon:
                               _isGoogleLoading
                                   ? SizedBox(
-                                    width: 18.r,
-                                    height: 18.r,
+                                    width: 18,
+                                    height: 18,
                                     child: const CircularProgressIndicator(
                                       strokeWidth: 2,
                                     ),
@@ -352,13 +355,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: colorScheme.onSurface,
                             side: BorderSide(color: colorScheme.outlineVariant),
-                            minimumSize: Size(double.infinity, 50.h),
+                            minimumSize: Size(double.infinity, 50),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12.r),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                         ),
-                        SizedBox(height: 24.h),
+                        SizedBox(height: 24),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -369,9 +372,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 color: colorScheme.onSurfaceVariant,
                               ),
                             ),
-                            SizedBox(width: 48.w),
+                            SizedBox(width: 48),
                             SizedBox(
-                              height: 50.h,
+                              height: 50,
                               child: OutlinedButton(
                                 onPressed: () {
                                   _navigateToRegister();
@@ -382,17 +385,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                     color: colorScheme.outlineVariant,
                                   ),
                                   padding: EdgeInsets.symmetric(
-                                    horizontal: 24.h,
+                                    horizontal: 24,
                                   ),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12.r),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                 ),
                                 child: Text(
                                   'Daftar',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 14.sp,
+                                    fontSize: 14,
                                   ),
                                 ),
                               ),
@@ -401,12 +404,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ],
                     ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -419,26 +424,26 @@ class _LoginScreenState extends State<LoginScreen> {
       fillColor: colorScheme.surfaceContainerHighest,
       hintStyle: TextStyle(color: colorScheme.onSurfaceVariant),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colorScheme.outlineVariant),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colorScheme.outlineVariant),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colorScheme.error),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colorScheme.error, width: 1.5),
       ),
-      contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     );
   }
 }

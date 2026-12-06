@@ -10,6 +10,7 @@ import '../utility/task_data.dart';
 import '../utility/reminder_service.dart';
 import 'edit_task_Page.dart';
 import 'package:intl/intl.dart';
+import '../utility/themed_surface.dart';
 
 class TaskDetailPage extends StatefulWidget {
   final Task task;
@@ -48,13 +49,13 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   Color _getPriorityColor() {
     switch (currentTask.priority) {
       case 'Tinggi':
-        return const Color(0xFFB96C72);
+        return Theme.of(context).colorScheme.error;
       case 'Sedang':
-        return const Color(0xFFB88952);
+        return Theme.of(context).colorScheme.tertiary;
       case 'Rendah':
-        return const Color(0xFF588A72);
+        return Theme.of(context).colorScheme.secondary;
       default:
-        return Colors.grey;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
@@ -183,11 +184,13 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   Navigator.pop(context, true); // Go back with result
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFB96C72),
+                  backgroundColor: Theme.of(context).colorScheme.error,
                 ),
-                child: const Text(
+                child: Text(
                   'Hapus',
-                  style: TextStyle(color: Color(0xFFCFD5DF)),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onError,
+                  ),
                 ),
               ),
             ],
@@ -249,8 +252,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     final scheme = Theme.of(context).colorScheme;
     final attachments = _attachments(currentTask);
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+    return ThemedScaffoldBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
@@ -271,7 +275,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             tooltip: 'Edit Tugas',
           ),
           IconButton(
-            icon: const Icon(Icons.delete, color: Color(0xFFB96C72)),
+          icon: Icon(Icons.delete, color: scheme.error),
             onPressed: _deleteTask,
             tooltip: 'Hapus Tugas',
           ),
@@ -330,7 +334,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                       label: currentTask.isDone ? 'Selesai' : 'Belum selesai',
                       color:
                           currentTask.isDone
-                              ? const Color(0xFF588A72)
+                              ? scheme.secondary
                               : scheme.secondary,
                     ),
                   ],
@@ -385,7 +389,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                                             : Icons.radio_button_unchecked,
                                         color:
                                             subtask.isDone
-                                                ? const Color(0xFF588A72)
+                                                ? scheme.secondary
                                                 : scheme.onSurfaceVariant,
                                         size: 20,
                                       ),
@@ -489,6 +493,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -543,16 +548,9 @@ class _DetailSectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      color: scheme.surfaceContainerLow,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outlineVariant, width: 1),
-      ),
-      child: Padding(
-        padding: EdgeInsets.all(16),
-        child: Column(
+    return ThemedCard(
+      padding: EdgeInsets.all(16),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -571,7 +569,6 @@ class _DetailSectionCard extends StatelessWidget {
             child,
           ],
         ),
-      ),
     );
   }
 }

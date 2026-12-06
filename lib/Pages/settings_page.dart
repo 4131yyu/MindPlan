@@ -6,7 +6,9 @@ import '../utility/task_model.dart';
 import '../utility/reminder_service.dart';
 import '../utility/user_session.dart';
 import '../utility/notification.dart';
+import '../utility/app_theme.dart';
 import '../services/auth_service.dart';
+import '../utility/themed_surface.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -106,9 +108,15 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final isLoggedIn = UserSession.instance.isLoggedIn;
+    final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    return ThemedScaffoldBackground(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         title: Row(
           children: [
             Image.asset(
@@ -118,7 +126,7 @@ class _SettingsPageState extends State<SettingsPage> {
               fit: BoxFit.contain,
             ),
             const SizedBox(width: 10),
-            const Text('Pengaturan'),
+            Text('Pengaturan', style: TextStyle(color: scheme.onSurface)),
           ],
         ),
       ),
@@ -127,14 +135,19 @@ class _SettingsPageState extends State<SettingsPage> {
         children: [
           Text(
             'Personalisasi aplikasi',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 4),
-          const Text('Atur tampilan MindPlan agar nyaman dipakai setiap hari.'),
+          Text(
+            'Atur tampilan MindPlan agar nyaman dipakai setiap hari.',
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
           const SizedBox(height: 22),
-          Card(
+          ThemedCard(
+            padding: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
             child: ValueListenableBuilder<ThemeMode>(
               valueListenable: AppSettings.themeMode,
@@ -169,8 +182,75 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
             ),
           ),
+          const SizedBox(height: 12),
+          ThemedCard(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const ListTile(
+                  leading: Icon(Icons.color_lens_outlined),
+                  title: Text('Warna Aksen'),
+                  subtitle: Text('Pilih palet warna MindPlan.'),
+                ),
+                ValueListenableBuilder<AppColorPalette>(
+                  valueListenable: AppTheme.colorPalette,
+                  builder: (context, palette, _) => LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = (constraints.maxWidth - 10) / 2;
+                      return Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: AppColorPalette.values.map((value) {
+                          return SizedBox(
+                            width: width,
+                            child: _PaletteChoice(
+                              palette: value,
+                              selected: palette == value,
+                              onTap: () => AppTheme.setColorPalette(value),
+                            ),
+                          );
+                        }).toList(),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.dashboard_customize_outlined),
+                  title: Text('Gaya Tampilan UI'),
+                  subtitle: Text('Pilih bentuk permukaan dan kartu.'),
+                ),
+                ValueListenableBuilder<AppUiStyle>(
+                  valueListenable: AppTheme.uiStyle,
+                  builder: (context, style, _) => LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = (constraints.maxWidth - 10) / 2;
+                      return Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: AppUiStyle.values.map((value) {
+                          return SizedBox(
+                            width: width,
+                            child: _StyleChoice(
+                              style: value,
+                              selected: style == value,
+                              onTap: () => AppTheme.setUiStyle(value),
+                            ),
+                          );
+                        }).toList(),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 16),
-          Card(
+          ThemedCard(
+            padding: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
@@ -208,7 +288,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 16),
-          Card(
+          ThemedCard(
+            padding: EdgeInsets.zero,
             child: ListTile(
               leading: Image.asset(
                 'assets/icons/play_store_512.png',
@@ -233,7 +314,8 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 4),
           const Text('Kelola akun dan sesi login Anda.'),
           const SizedBox(height: 16),
-          Card(
+          ThemedCard(
+            padding: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
@@ -309,6 +391,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ],
+      ),
+      ),
       ),
     );
   }
@@ -445,4 +529,243 @@ class _SettingsPageState extends State<SettingsPage> {
     ThemeMode.light => Icons.light_mode_outlined,
     ThemeMode.dark => Icons.dark_mode_outlined,
   };
+}
+
+class _PaletteChoice extends StatelessWidget {
+  const _PaletteChoice({
+    required this.palette,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppColorPalette palette;
+  final bool selected;
+  final VoidCallback onTap;
+
+  List<Color> get _swatches => switch (palette) {
+    AppColorPalette.classicDefault => const [
+      Color(0xFF4A6FA5),
+      Color(0xFF6C91C2),
+      Color(0xFFF4F5F7),
+    ],
+    AppColorPalette.lagoon => const [
+      Color(0xFF0077B6),
+      Color(0xFF00B4D8),
+      Color(0xFF03045E),
+      Color(0xFFCAF0F8),
+    ],
+    AppColorPalette.emeraldMint => const [
+      Color(0xFF059669),
+      Color(0xFF10B981),
+      Color(0xFFD1FAE5),
+    ],
+    AppColorPalette.lavenderDusk => const [
+      Color(0xFF6D28D9),
+      Color(0xFF8B5CF6),
+      Color(0xFFEDE9FE),
+    ],
+  };
+
+  String get _label => switch (palette) {
+    AppColorPalette.classicDefault => 'Default (Klasik)',
+    AppColorPalette.lagoon => 'Lagoon',
+    AppColorPalette.emeraldMint => 'Emerald Mint',
+    AppColorPalette.lavenderDusk => 'Lavender Dusk',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: _label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: selected
+                ? scheme.primary.withValues(alpha: .08)
+                : scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+              width: 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Icon(
+                    selected ? Icons.check_circle : Icons.circle_outlined,
+                    size: 18,
+                    color: selected ? scheme.primary : scheme.outlineVariant,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: _swatches
+                    .map(
+                      (color) => Container(
+                        width: 20,
+                        height: 20,
+                        margin: const EdgeInsets.only(right: 6),
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: scheme.outlineVariant.withValues(alpha: .7),
+                            width: 1,
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StyleChoice extends StatelessWidget {
+  const _StyleChoice({
+    required this.style,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppUiStyle style;
+  final bool selected;
+  final VoidCallback onTap;
+
+  String get _label => switch (style) {
+    AppUiStyle.minimalist => 'Minimalis Modern (Default)',
+    AppUiStyle.glassmorphism => 'Glassmorphism',
+    AppUiStyle.softElevated => 'Soft Elevated',
+  };
+
+  IconData get _icon => switch (style) {
+    AppUiStyle.minimalist => Icons.crop_square_rounded,
+    AppUiStyle.glassmorphism => Icons.blur_on_rounded,
+    AppUiStyle.softElevated => Icons.layers_outlined,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isGlass = style == AppUiStyle.glassmorphism;
+    final isElevated = style == AppUiStyle.softElevated;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: _label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: selected
+                ? scheme.primary.withValues(alpha: .08)
+                : scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+              width: 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(_icon, size: 18, color: scheme.primary),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      _label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Icon(
+                    selected ? Icons.check_circle : Icons.circle_outlined,
+                    size: 18,
+                    color: selected ? scheme.primary : scheme.outlineVariant,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                height: 34,
+                width: double.infinity,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: isGlass
+                      ? scheme.primary.withValues(alpha: .12)
+                      : scheme.surface,
+                  borderRadius: BorderRadius.circular(isGlass ? 20 : 16),
+                  border: isElevated
+                      ? null
+                      : Border.all(
+                          color: scheme.outlineVariant.withValues(alpha: .8),
+                          width: 1,
+                        ),
+                  boxShadow: isElevated
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: .10),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: scheme.primary,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Container(
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: scheme.onSurfaceVariant.withValues(alpha: .25),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

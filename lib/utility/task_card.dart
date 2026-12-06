@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'dart:convert';
 
 import 'task_model.dart';
+import 'themed_surface.dart';
 
 class TaskCard extends StatefulWidget {
   final Task? task;
@@ -75,8 +76,6 @@ class _TaskCardState extends State<TaskCard>
     }
 
     final colorScheme = Theme.of(context).colorScheme;
-    final isDark = colorScheme.brightness == Brightness.dark;
-    final color = _priorityColor(currentTask.priority);
     final isOverdue = currentTask.isOverdue();
 
     // Adaptive background for light/dark mode
@@ -225,33 +224,13 @@ class _TaskCardState extends State<TaskCard>
                 // Main card - slides on top
                 Transform.translate(
                   offset: Offset(effectiveOffset, 0),
-                  child: Container(
+                  child: ThemedCard(
+                    color: background,
                     margin: const EdgeInsets.symmetric(vertical: 6),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      color: background,
-                      border: Border.all(
-                        color: color.withValues(alpha: 0.55),
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: isDark ? 0.3 : 0.05,
-                          ),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Card(
-                      margin: EdgeInsets.zero,
+                    padding: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    child: Material(
                       color: Colors.transparent,
-                      elevation: 0,
-                      clipBehavior: Clip.antiAlias,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
                       child: InkWell(
                         onTap: widget.onTap,
                         borderRadius: BorderRadius.circular(16),
@@ -369,8 +348,8 @@ class _TaskCardState extends State<TaskCard>
                                           : Icons.radio_button_unchecked,
                                       color:
                                           currentTask.isDone
-                                              ? Colors.green
-                                              : Colors.grey,
+                                              ? colorScheme.secondary
+                                              : colorScheme.onSurfaceVariant,
                                       size: 24,
                                     ),
                                   ),
@@ -379,7 +358,7 @@ class _TaskCardState extends State<TaskCard>
                             ],
                           ),
                         ),
-                      ),
+                    ),
                     ),
                   ),
                 ),
@@ -391,75 +370,51 @@ class _TaskCardState extends State<TaskCard>
     );
   }
 
-  Color _getBackgroundColor(Task task, ColorScheme colorScheme) {
-    final isDark = colorScheme.brightness == Brightness.dark;
+  Color? _getBackgroundColor(Task task, ColorScheme colorScheme) {
     if (task.isDone) {
-      return isDark
-          ? Colors.green.shade900.withValues(alpha: 0.3)
-          : Colors.green.shade50;
+      return colorScheme.secondaryContainer.withValues(alpha: .24);
     }
     if (task.isOverdue()) {
-      return isDark
-          ? Colors.red.shade900.withValues(alpha: 0.3)
-          : Colors.red.shade50;
+      return colorScheme.errorContainer.withValues(alpha: .24);
     }
-    return colorScheme.surfaceContainerLow;
+    return null;
   }
 
   Color _getPriorityColor(Task task, ColorScheme colorScheme) {
-    final isDark = colorScheme.brightness == Brightness.dark;
-    final baseColor = switch (task.priority) {
-      'Tinggi' => Colors.red,
-      'Sedang' => Colors.orange,
-      'Rendah' => Colors.green,
-      _ => Colors.grey,
+    return switch (task.priority) {
+      'Tinggi' => colorScheme.error,
+      'Sedang' => colorScheme.secondary,
+      'Rendah' => colorScheme.primary,
+      _ => colorScheme.onSurfaceVariant,
     };
-    return isDark ? baseColor.shade300 : baseColor.shade600;
   }
 
   Color _getActionBackgroundColor(ColorScheme colorScheme, bool isRightSwipe) {
-    final isDark = colorScheme.brightness == Brightness.dark;
     if (isRightSwipe) {
-      return isDark
-          ? Colors.green.shade900.withValues(alpha: 0.4)
-          : Colors.green.shade100;
+      return colorScheme.secondaryContainer.withValues(alpha: .55);
     } else {
-      return isDark
-          ? Colors.red.shade900.withValues(alpha: 0.4)
-          : Colors.red.shade100;
+      return colorScheme.errorContainer.withValues(alpha: .55);
     }
   }
 
   Color _getActionBorderColor(ColorScheme colorScheme, bool isRightSwipe) {
-    final isDark = colorScheme.brightness == Brightness.dark;
     if (isRightSwipe) {
-      return isDark ? Colors.green.shade300 : Colors.green.shade300;
+      return colorScheme.secondary;
     } else {
-      return isDark ? Colors.red.shade300 : Colors.red.shade300;
+      return colorScheme.error;
     }
   }
 
   Color _getActionIconColor(ColorScheme colorScheme, bool isRightSwipe) {
-    final isDark = colorScheme.brightness == Brightness.dark;
     if (isRightSwipe) {
-      return isDark ? Colors.green.shade300 : Colors.green.shade700;
+      return colorScheme.onSecondaryContainer;
     } else {
-      return isDark ? Colors.red.shade300 : Colors.red.shade700;
+      return colorScheme.onErrorContainer;
     }
   }
 
   Color _getOverdueColor(ColorScheme colorScheme) {
-    final isDark = colorScheme.brightness == Brightness.dark;
-    return isDark ? Colors.red.shade300 : Colors.red.shade700;
-  }
-
-  Color _priorityColor(String priority) {
-    return switch (priority) {
-      'Tinggi' => Colors.red,
-      'Sedang' => Colors.orange,
-      'Rendah' => Colors.green,
-      _ => Colors.grey,
-    };
+    return colorScheme.error;
   }
 
   String _statusLabel(Task currentTask) {

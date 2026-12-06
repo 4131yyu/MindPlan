@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,9 +10,11 @@ import '../utility/task_model.dart';
 import '../utility/user_session.dart';
 import '../utility/notification.dart';
 import '../utility/reminder_service.dart';
+import '../utility/app_theme.dart';
 import 'category_page.dart';
 import 'settings_page.dart';
 import 'Task_detail_Page.dart';
+import '../utility/themed_surface.dart';
 
 class HomePage extends StatefulWidget {
   final ValueChanged<int>? onNavigate;
@@ -85,9 +89,21 @@ class _HomePageState extends State<HomePage>
     final stats = getTaskStatistics();
     final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+    return ThemedScaffoldBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
+      extendBody: true,
       appBar: AppBar(
+        toolbarHeight:
+            48 + 2 * (MediaQuery.of(context).padding.top + 16.0),
+        flexibleSpace: ThemedFloatingSurface(
+          padding: EdgeInsets.zero,
+          borderRadius: 0,
+          borderRadiusGeometry: const BorderRadius.vertical(
+            bottom: Radius.circular(24),
+          ),
+          child: const SizedBox.expand(),
+        ),
         title: Row(
           children: [
             Container(
@@ -137,97 +153,140 @@ class _HomePageState extends State<HomePage>
           ],
         ),
         centerTitle: false,
-        backgroundColor: scheme.surface,
+        backgroundColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
         actions: [
-          IconButton(
-            key: _menuButtonKey,
-            icon: const Icon(Icons.menu),
-            style: IconButton.styleFrom(
-              backgroundColor: scheme.surfaceContainerLow,
-              foregroundColor: scheme.onSurface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+          ThemedFloatingSurface(
+            margin: const EdgeInsets.only(right: 12),
+            padding: EdgeInsets.zero,
+            borderRadius: 14,
+            child: IconButton(
+              key: _menuButtonKey,
+              icon: const Icon(Icons.menu),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                foregroundColor: scheme.onSurface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
+              onPressed: _showQuickMenu,
+              tooltip: 'Buka menu',
             ),
-            onPressed: _showQuickMenu,
-            tooltip: 'Buka menu',
           ),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          dividerColor: Colors.transparent,
-          indicatorSize: TabBarIndicatorSize.tab,
-          padding: EdgeInsets.only(left: 8, right: 8, top: 8),
-          indicator: BoxDecoration(
-            color: scheme.primaryContainer,
-            borderRadius: BorderRadius.circular(12),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(78),
+          child: ThemedFloatingSurface(
+            margin: const EdgeInsets.fromLTRB(12, 14, 12, 16),
+            padding: EdgeInsets.zero,
+            borderRadius: 24,
+            child: ClipRRect(
+              clipBehavior: Clip.hardEdge,
+              borderRadius: BorderRadius.circular(24),
+              child: TabBar(
+              controller: _tabController,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              dividerColor: Colors.transparent,
+              indicatorSize: TabBarIndicatorSize.tab,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              indicator: BoxDecoration(
+                color:
+                    scheme.brightness == Brightness.dark
+                        ? scheme.primary.withValues(alpha: .22)
+                        : scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              labelColor:
+                  scheme.brightness == Brightness.dark
+                      ? scheme.primary
+                      : scheme.onPrimaryContainer,
+              unselectedLabelColor: scheme.onSurfaceVariant,
+              labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+              tabs: const [
+                Tab(text: 'Semua'),
+                Tab(text: 'Belum selesai'),
+                Tab(text: 'Selesai'),
+                Tab(text: 'Hari ini'),
+                Tab(text: 'Terlambat'),
+              ],
+              ),
+            ),
           ),
-          labelColor: scheme.onPrimaryContainer,
-          unselectedLabelColor: scheme.onSurfaceVariant,
-          labelStyle: const TextStyle(fontWeight: FontWeight.w700),
-          tabs: const [
-            Tab(text: 'Semua'),
-            Tab(text: 'Belum selesai'),
-            Tab(text: 'Selesai'),
-            Tab(text: 'Hari ini'),
-            Tab(text: 'Terlambat'),
-          ],
         ),
       ),
       body: SafeArea(
         top: false,
+        bottom: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 960),
             child: Column(
               children: [
-                _DashboardHeader(stats: stats),
+                const SizedBox(height: 16),
+                ThemedFloatingSurface(
+                  margin: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: EdgeInsets.zero,
+                  borderRadius: 20,
+                  child: _DashboardHeader(stats: stats),
+                ),
+                const SizedBox(height: 16),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (value) => setState(() => _searchQuery = value),
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: 'Cari judul, deskripsi, atau mata kuliah',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon:
-                          _searchQuery.isEmpty
-                              ? null
-                              : IconButton(
-                                tooltip: 'Hapus pencarian',
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() => _searchQuery = '');
-                                },
-                                icon: const Icon(Icons.clear),
-                              ),
-                      filled: true,
-                      fillColor:
-                          Theme.of(context).colorScheme.surfaceContainerLow,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: ThemedFloatingSurface(
+                    padding: EdgeInsets.zero,
+                    borderRadius: 14,
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (value) => setState(() => _searchQuery = value),
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'Cari judul, deskripsi, atau mata kuliah',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon:
+                            _searchQuery.isEmpty
+                                ? null
+                                : IconButton(
+                                  tooltip: 'Hapus pencarian',
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _searchQuery = '');
+                                  },
+                                  icon: const Icon(Icons.clear),
+                                ),
+                        filled: false,
+                        border: InputBorder.none,
                       ),
                     ),
                   ),
                 ),
-                _FilterBar(
-                  priority: _priority,
-                  sort: _sort,
-                  onPriorityChanged:
-                      (value) => setState(() => _priority = value),
-                  onSortChanged: (value) => setState(() => _sort = value),
+                const SizedBox(height: 16),
+                ThemedFloatingSurface(
+                  margin: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: EdgeInsets.zero,
+                  borderRadius: 24,
+                  child: ClipRRect(
+                    clipBehavior: Clip.hardEdge,
+                    borderRadius: BorderRadius.circular(24),
+                    child: _FilterBar(
+                      priority: _priority,
+                      sort: _sort,
+                      onPriorityChanged:
+                          (value) => setState(() => _priority = value),
+                      onSortChanged:
+                          (value) => setState(() => _sort = value),
+                    ),
+                  ),
                 ),
+                const SizedBox(height: 16),
                 Expanded(child: _buildTaskList()),
               ],
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -239,7 +298,7 @@ class _HomePageState extends State<HomePage>
         onRefresh: _refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.fromLTRB(32, 32, 32, 110),
           children: [
             const SizedBox(height: 90),
             Icon(
@@ -403,13 +462,8 @@ class _HomePageState extends State<HomePage>
                           ),
                         ),
                       ),
-                  child: Material(
-                    color:
-                        Theme.of(overlayContext).colorScheme.surfaceContainer,
-                    elevation: 12,
-                    shadowColor: Colors.black.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(20),
-                    clipBehavior: Clip.antiAlias,
+                  child: _buildQuickMenuSurface(
+                    overlayContext,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -495,6 +549,54 @@ class _HomePageState extends State<HomePage>
     );
     Overlay.of(context).insert(_menuOverlayEntry!);
     _menuAnimationController.forward(from: 0);
+  }
+
+  Widget _buildQuickMenuSurface(
+    BuildContext context, {
+    required Widget child,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = AppTheme.uiStyle.value;
+    final content = Material(
+      color: Colors.transparent,
+      elevation: 0,
+      child: child,
+    );
+
+    final Widget surface;
+    if (style == AppUiStyle.glassmorphism) {
+      final isDark = scheme.brightness == Brightness.dark;
+      const radius = 20.0;
+      surface = ClipRRect(
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(radius),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: Container(
+            decoration: BoxDecoration(
+              color: scheme.surface.withValues(alpha: isDark ? .78 : .72),
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: isDark ? .18 : .6),
+                width: 1,
+              ),
+            ),
+            child: content,
+          ),
+        ),
+      );
+    } else {
+      surface = ThemedCard(
+        padding: EdgeInsets.zero,
+        borderRadius: 16,
+        child: content,
+      );
+    }
+
+    return PopupMenuTheme(
+      data: const PopupMenuThemeData(color: Colors.transparent),
+      child: surface,
+    );
   }
 
   Widget _buildQuickMenuItem({
@@ -715,7 +817,7 @@ class _DashboardHeader extends StatelessWidget {
                 child: _StatTile(
                   label: 'Total',
                   value: stats['total'] ?? 0,
-                  color: const Color(0xFF6488B5),
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
               const SizedBox(width: 10),
@@ -723,7 +825,7 @@ class _DashboardHeader extends StatelessWidget {
                 child: _StatTile(
                   label: 'Selesai',
                   value: stats['completed'] ?? 0,
-                  color: const Color(0xFF588A72),
+                  color: Theme.of(context).colorScheme.secondary,
                 ),
               ),
               const SizedBox(width: 10),
@@ -731,7 +833,7 @@ class _DashboardHeader extends StatelessWidget {
                 child: _StatTile(
                   label: 'Hari ini',
                   value: stats['today'] ?? 0,
-                  color: const Color(0xFFB88952),
+                  color: Theme.of(context).colorScheme.tertiary,
                 ),
               ),
             ],
@@ -803,9 +905,11 @@ class _FilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const priorities = ['Semua', 'Tinggi', 'Sedang', 'Rendah'];
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: Row(
         children: [
           ...priorities.map(
@@ -814,6 +918,20 @@ class _FilterBar extends StatelessWidget {
               child: ChoiceChip(
                 label: Text(value),
                 selected: priority == value,
+                selectedColor:
+                    isDark
+                        ? scheme.primary.withValues(alpha: .22)
+                        : scheme.primaryContainer,
+                labelStyle: TextStyle(
+                  color:
+                      priority == value
+                          ? (isDark ? scheme.primary : scheme.onPrimaryContainer)
+                          : scheme.onSurfaceVariant,
+                  fontWeight:
+                      priority == value ? FontWeight.w700 : FontWeight.w500,
+                ),
+                shape: const StadiumBorder(side: BorderSide.none),
+                side: BorderSide.none,
                 onSelected: (_) => onPriorityChanged(value),
               ),
             ),
@@ -837,12 +955,26 @@ class _FilterBar extends StatelessWidget {
                   ),
                 ],
             child: Chip(
-              avatar: const Icon(Icons.sort, size: 18),
+              backgroundColor:
+                  isDark
+                      ? scheme.primary.withValues(alpha: .22)
+                      : scheme.primaryContainer,
+              side: BorderSide.none,
+              shape: const StadiumBorder(side: BorderSide.none),
+              avatar: Icon(
+                Icons.sort,
+                size: 18,
+                color: isDark ? scheme.primary : scheme.onPrimaryContainer,
+              ),
               label: Text(switch (sort) {
                 TaskSort.deadline => 'Deadline',
                 TaskSort.priority => 'Prioritas',
                 TaskSort.title => 'Judul',
-              }),
+              },
+              style: TextStyle(
+                color: isDark ? scheme.primary : scheme.onPrimaryContainer,
+                fontWeight: FontWeight.w700,
+              )),
             ),
           ),
         ],

@@ -13,6 +13,7 @@ import '../utility/task_model.dart';
 import '../utility/user_session.dart';
 import '../utility/notification.dart';
 import '../utility/reminder_service.dart';
+import '../utility/themed_surface.dart';
 
 class EditTaskPage extends StatefulWidget {
   final Task task;
@@ -229,8 +230,9 @@ class _EditTaskPageState extends State<EditTaskPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+    return ThemedScaffoldBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Edit Tugas'), centerTitle: true),
       body: SafeArea(
         top: false,
@@ -538,6 +540,7 @@ class _EditTaskPageState extends State<EditTaskPage> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -573,16 +576,9 @@ class _FormSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      color: scheme.surfaceContainerLow,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outlineVariant, width: 1),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return ThemedCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -608,7 +604,6 @@ class _FormSection extends StatelessWidget {
             child,
           ],
         ),
-      ),
     );
   }
 }

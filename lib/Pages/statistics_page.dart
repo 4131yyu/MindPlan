@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 
 import '../utility/task_data.dart';
 import '../utility/task_model.dart';
+import '../utility/themed_surface.dart';
 
 // ============================================================================
 // StatisticsPage - Main Page
@@ -28,13 +29,17 @@ class _StatisticsPageState extends State<StatisticsPage> {
   Widget build(BuildContext context) {
     final stats = _Stats(currentUserTasks);
     final color = Theme.of(context).colorScheme;
-    return Scaffold(
+    return ThemedScaffoldBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
+      extendBody: true,
       body: SafeArea(
+        bottom: false,
         child: RefreshIndicator(
           onRefresh: () async {},
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 112),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 120),
             children: [
               Row(
                 children: [
@@ -77,11 +82,12 @@ class _StatisticsPageState extends State<StatisticsPage> {
                 child: LayoutBuilder(
                   builder:
                       (context, box) => GridView.count(
+                        padding: EdgeInsets.zero,
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         crossAxisCount: box.maxWidth > 560 ? 4 : 2,
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
                         childAspectRatio: 1.6,
                         children: [
                           _Pill(
@@ -94,19 +100,19 @@ class _StatisticsPageState extends State<StatisticsPage> {
                             '${stats.completed}',
                             'Terselesaikan',
                             Icons.verified_rounded,
-                            const Color(0xFF588A72),
+                            color.secondary,
                           ),
                           _Pill(
                             '${stats.active}',
                             'Masih aktif',
                             Icons.bolt_rounded,
-                            const Color(0xFFB88952),
+                            color.tertiary,
                           ),
                           _Pill(
                             '${stats.overdue}',
                             'Terlambat',
                             Icons.alarm_rounded,
-                            const Color(0xFFB96C72),
+                            color.error,
                           ),
                         ],
                       ),
@@ -121,19 +127,19 @@ class _StatisticsPageState extends State<StatisticsPage> {
                       'Tinggi',
                       stats.high,
                       stats.active,
-                      const Color(0xFFB96C72),
+                      color.error,
                     ),
                     _Priority(
                       'Sedang',
                       stats.medium,
                       stats.active,
-                      const Color(0xFFB88952),
+                      color.tertiary,
                     ),
                     _Priority(
                       'Rendah',
                       stats.low,
                       stats.active,
-                      const Color(0xFF4C8B88),
+                      color.secondary,
                     ),
                   ],
                 ),
@@ -141,6 +147,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -152,14 +159,8 @@ class _EmptyStatisticsState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
+    return ThemedCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.outlineVariant, width: 1),
-      ),
       child: Column(
         children: [
           Icon(Icons.insights_outlined, size: 32, color: scheme.primary),
@@ -312,13 +313,9 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme;
-    return Container(
+    return ThemedCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: color.primaryContainer,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: color.outlineVariant, width: 1),
-      ),
+      color: color.primaryContainer,
       child: Row(
         children: [
           SizedBox(
@@ -423,13 +420,8 @@ class _Quest extends StatelessWidget {
     final c = Theme.of(context).colorScheme;
     final progress =
         stats.todayTotal == 0 ? 0.0 : stats.todayDone / stats.todayTotal;
-    return Container(
+    return ThemedCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.outlineVariant, width: 1),
-      ),
       child: Row(
         children: [
           Container(
@@ -581,15 +573,16 @@ class _CategoryBreakdownChart extends StatelessWidget {
     if (total == 0) return const SizedBox();
 
     final sortedCategories = categories.toList();
+    final scheme = Theme.of(context).colorScheme;
     final colors = [
-      Theme.of(context).colorScheme.primary,
-      const Color(0xFF588A72),
-      const Color(0xFFB88952),
-      const Color(0xFFB96C72),
-      const Color(0xFF887CA8),
-      const Color(0xFF4C8B88),
-      const Color(0xFFB27F93),
-      const Color(0xFFB0925A),
+      scheme.primary,
+      scheme.secondary,
+      scheme.tertiary,
+      scheme.error,
+      scheme.primaryContainer,
+      scheme.secondaryContainer,
+      scheme.tertiaryContainer,
+      scheme.inversePrimary,
     ];
 
     final sections = <PieChartSectionData>[];
@@ -606,7 +599,7 @@ class _CategoryBreakdownChart extends StatelessWidget {
           titleStyle: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.bold,
-            color: const Color(0xFFCFD5DF),
+            color: scheme.onSurface,
             shadows: [
               Shadow(
                 color: Colors.black.withValues(alpha: 0.3),
@@ -618,7 +611,6 @@ class _CategoryBreakdownChart extends StatelessWidget {
           badgeWidget: _BadgeLabel(
             label: cat.key,
             color: color,
-            isDark: Theme.of(context).colorScheme.brightness == Brightness.dark,
           ),
           badgePositionPercentageOffset: 1.6,
         ),
@@ -647,23 +639,10 @@ class _CategoryBreakdownChart extends StatelessWidget {
             children:
                 sortedCategories.map((cat) {
                   final index = sortedCategories.indexOf(cat);
-                  final colors = [
-                    Theme.of(context).colorScheme.primary,
-                    const Color(0xFF588A72),
-                    const Color(0xFFB88952),
-                    const Color(0xFFB96C72),
-                    const Color(0xFF887CA8),
-                    const Color(0xFF4C8B88),
-                    const Color(0xFFB27F93),
-                    const Color(0xFFB0925A),
-                  ];
                   return _LegendItem(
                     color: colors[index % colors.length],
                     label: cat.key,
                     value: cat.value,
-                    isDark:
-                        Theme.of(context).colorScheme.brightness ==
-                        Brightness.dark,
                   );
                 }).toList(),
           ),
@@ -676,39 +655,24 @@ class _CategoryBreakdownChart extends StatelessWidget {
 class _BadgeLabel extends StatelessWidget {
   final String label;
   final Color color;
-  final bool isDark;
   const _BadgeLabel({
     required this.label,
     required this.color,
-    this.isDark = false,
   });
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: color,
+      color: color.withValues(alpha: .14),
       borderRadius: BorderRadius.circular(10),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.2),
-          blurRadius: 2,
-          offset: const Offset(0, 1),
-        ),
-      ],
+      border: Border.all(color: color.withValues(alpha: .65)),
     ),
     child: Text(
       label,
       style: TextStyle(
         fontSize: 9,
-        color: isDark ? const Color(0xFF24292F) : const Color(0xFFCFD5DF),
+        color: Theme.of(context).colorScheme.onSurface,
         fontWeight: FontWeight.bold,
-        shadows: [
-          Shadow(
-            color: Colors.black.withValues(alpha: 0.2),
-            blurRadius: 1,
-            offset: const Offset(0, 1),
-          ),
-        ],
       ),
     ),
   );
@@ -718,12 +682,10 @@ class _LegendItem extends StatelessWidget {
   final Color color;
   final String label;
   final int value;
-  final bool isDark;
   const _LegendItem({
     required this.color,
     required this.label,
     required this.value,
-    this.isDark = false,
   });
   @override
   Widget build(BuildContext context) => Row(
@@ -735,22 +697,30 @@ class _LegendItem extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.15),
-              blurRadius: 1,
-              offset: const Offset(0, 1),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.onSurface.withValues(
+              alpha: .4,
             ),
-          ],
+          ),
         ),
       ),
       const SizedBox(width: 6),
-      Text(
-        '$label ($value)',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: Theme.of(context).colorScheme.onSurface,
+      Text.rich(
+        TextSpan(
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+          children: [
+            TextSpan(text: label),
+            TextSpan(
+              text: ' ($value)',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
     ],
@@ -769,9 +739,11 @@ class _Heatmap extends StatelessWidget {
       title: 'Track record',
       subtitle: '28 hari penyelesaian tugas',
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           GridView.builder(
+            padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: 28,
@@ -848,24 +820,19 @@ class _Card extends StatelessWidget {
   final Widget child;
   const _Card({required this.title, required this.child, this.subtitle});
   @override
-  Widget build(BuildContext context) => Card(
-    elevation: 0,
-    color: Theme.of(context).colorScheme.surfaceContainerLow,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: BorderSide(
-        color: Theme.of(context).colorScheme.outlineVariant,
-        width: 1,
-      ),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(17),
-      child: Column(
+  Widget build(BuildContext context) => ThemedCard(
+    padding: const EdgeInsets.all(17),
+    child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+            ),
           ),
           if (subtitle != null)
             Text(
@@ -878,7 +845,6 @@ class _Card extends StatelessWidget {
           const SizedBox(height: 16),
           child,
         ],
-      ),
     ),
   );
 }
@@ -893,13 +859,10 @@ class _Pill extends StatelessWidget {
   const _Pill(this.value, this.label, this.icon, this.color);
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return ThemedCard(
       padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: .12)),
-      ),
+      borderRadius: 12,
+      color: color.withValues(alpha: .12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,

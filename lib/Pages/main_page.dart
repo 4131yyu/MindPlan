@@ -7,6 +7,7 @@ import 'add_task_Page.dart';
 import 'schedule_page.dart';
 import 'statistics_page.dart';
 import '../utility/task_data.dart';
+import '../utility/themed_surface.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({super.key});
@@ -64,7 +65,8 @@ class _MainPageState extends State<MainPage> {
       StatisticsPage(),
     ];
 
-    return LayoutBuilder(
+    return ThemedScaffoldBackground(
+      child: LayoutBuilder(
       builder: (context, constraints) {
         final useRail = constraints.maxWidth >= 800;
         final extendedRail = constraints.maxWidth >= 1100;
@@ -72,6 +74,7 @@ class _MainPageState extends State<MainPage> {
 
         if (useRail) {
           return Scaffold(
+            backgroundColor: Colors.transparent,
             body: Row(
               children: [
                 NavigationRail(
@@ -81,16 +84,23 @@ class _MainPageState extends State<MainPage> {
                       (index) => setState(() => _selectedIndex = index),
                   backgroundColor:
                       Theme.of(context).colorScheme.surfaceContainerLow,
-                  leading: Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: FloatingActionButton.extended(
-                      onPressed: _addTask,
-                      elevation: 0,
-                      highlightElevation: 0,
-                      icon: const Icon(Icons.add),
-                      label: Text(extendedRail ? 'Tambah tugas' : ''),
-                    ),
-                  ),
+                  leading:
+                      _selectedIndex == 2
+                          ? null
+                          : Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: FloatingActionButton.extended(
+                              onPressed: _addTask,
+                              elevation: 0,
+                              highlightElevation: 0,
+                              icon: const Icon(Icons.add),
+                              label: Text(extendedRail ? 'Tambah tugas' : ''),
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                              foregroundColor:
+                                  Theme.of(context).colorScheme.onPrimary,
+                            ),
+                          ),
                   labelType:
                       extendedRail
                           ? NavigationRailLabelType.none
@@ -114,30 +124,42 @@ class _MainPageState extends State<MainPage> {
         }
 
         return Scaffold(
+          backgroundColor: Colors.transparent,
+          extendBody: true,
           body: content,
-          floatingActionButton: FloatingActionButton(
-            onPressed: _addTask,
-            tooltip: 'Tambah tugas',
+          floatingActionButton:
+              _selectedIndex == 2
+                  ? null
+                  : FloatingActionButton(
+                    onPressed: _addTask,
+                    tooltip: 'Tambah tugas',
+                    elevation: 0,
+                    highlightElevation: 0,
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                    child: const Icon(Icons.add),
+                  ),
+          bottomNavigationBar: Material(
+            color: Colors.transparent,
             elevation: 0,
-            highlightElevation: 0,
-            child: const Icon(Icons.add),
-          ),
-          bottomNavigationBar: Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              border: Border(
-                top: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ),
-            ),
-            child: NavigationBarTheme(
+            child: SafeArea(
+              top: false,
+              child: ThemedFloatingSurface(
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                padding: EdgeInsets.zero,
+                borderRadius: 28,
+                child: NavigationBarTheme(
               data: NavigationBarThemeData(
                 height: 68,
                 elevation: 0,
                 backgroundColor: Colors.transparent,
                 surfaceTintColor: Colors.transparent,
-                indicatorColor: Theme.of(context).colorScheme.primaryContainer,
+                indicatorColor:
+                    Theme.of(context).brightness == Brightness.dark
+                        ? Theme.of(context).colorScheme.primary.withValues(
+                          alpha: .25,
+                        )
+                        : Theme.of(context).colorScheme.primaryContainer,
                 iconTheme: WidgetStateProperty.resolveWith((states) {
                   final selected = states.contains(WidgetState.selected);
                   return IconThemeData(
@@ -174,10 +196,13 @@ class _MainPageState extends State<MainPage> {
                         )
                         .toList(),
               ),
+              ),
             ),
+          ),
           ),
         );
       },
+      ),
     );
   }
 }

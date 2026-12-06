@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:project_application_uas/utility/notification.dart';
 import '../utility/task_data.dart';
 import '../utility/user_session.dart';
 import '../utility/user_data.dart';
+import '../utility/themed_surface.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -214,10 +214,10 @@ class _ProfilePageState extends State<ProfilePage>
   @override
   Widget build(BuildContext context) {
     final stats = _profileTaskStats;
-    final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      backgroundColor: scheme.surface,
+    return ThemedScaffoldBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Profil'),
         leading: IconButton(
@@ -246,7 +246,7 @@ class _ProfilePageState extends State<ProfilePage>
       //   ],
       // ),
       body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 32.h),
+        padding: EdgeInsets.fromLTRB(20, 24, 20, 32),
         child: Column(
           children: [
             FadeTransition(
@@ -260,7 +260,7 @@ class _ProfilePageState extends State<ProfilePage>
               ),
             ),
 
-            SizedBox(height: 24.h),
+            SizedBox(height: 24),
 
             FadeTransition(
               opacity: _fadeAnimation,
@@ -270,7 +270,7 @@ class _ProfilePageState extends State<ProfilePage>
               ),
             ),
 
-            SizedBox(height: 28.h),
+            SizedBox(height: 28),
 
             FadeTransition(
               opacity: _fadeAnimation,
@@ -282,19 +282,14 @@ class _ProfilePageState extends State<ProfilePage>
           ],
         ),
       ),
+      ),
     );
   }
 
   Widget _buildProfileHeader() {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(22.sp),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: scheme.outlineVariant, width: 1),
-      ),
+    return ThemedCard(
+      padding: EdgeInsets.all(22),
       child: Column(
         children: [
           Hero(
@@ -303,8 +298,8 @@ class _ProfilePageState extends State<ProfilePage>
               onTap: () => _showProfilePictureOptions(),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
-                width: 96.w,
-                height: 96.h,
+                width: 96,
+                height: 96,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: scheme.surfaceContainerHighest,
@@ -331,7 +326,7 @@ class _ProfilePageState extends State<ProfilePage>
                           style: TextStyle(
                             color: scheme.primary,
                             fontWeight: FontWeight.w700,
-                            fontSize: 34.sp,
+                            fontSize: 34,
                           ),
                         ),
                       ),
@@ -340,14 +335,14 @@ class _ProfilePageState extends State<ProfilePage>
                       right: 0,
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
-                        padding: EdgeInsets.all(5.sp),
+                        padding: EdgeInsets.all(5),
                         decoration: BoxDecoration(
                           color: scheme.primaryContainer,
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           Icons.camera_alt,
-                          size: 16.sp,
+                          size: 16,
                           color: scheme.primary,
                         ),
                       ),
@@ -357,32 +352,32 @@ class _ProfilePageState extends State<ProfilePage>
               ),
             ),
           ),
-          SizedBox(height: 16.h),
+          SizedBox(height: 16),
 
           AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 300),
             style: TextStyle(
-              fontSize: 20.sp,
+              fontSize: 20,
               fontWeight: FontWeight.bold,
               color: scheme.onSurface,
             ),
             child: Text(userName),
           ),
-          SizedBox(height: 4.h),
+          SizedBox(height: 4),
           if (userEmail.trim().isNotEmpty)
             Text(
               userEmail,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13.sp, color: scheme.onSurfaceVariant),
+              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
             ),
           if (userHandle.trim().isNotEmpty) ...[
-            SizedBox(height: 9.h),
+            SizedBox(height: 9),
             Container(
-              constraints: BoxConstraints(maxWidth: 300.w),
-              padding: EdgeInsets.symmetric(horizontal: 11.w, vertical: 7.h),
+              constraints: BoxConstraints(maxWidth: 300),
+              padding: EdgeInsets.symmetric(horizontal: 11, vertical: 7),
               decoration: BoxDecoration(
                 color: scheme.primary.withValues(alpha: .10),
-                borderRadius: BorderRadius.circular(12.r),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -390,15 +385,15 @@ class _ProfilePageState extends State<ProfilePage>
                   Icon(
                     Icons.alternate_email_rounded,
                     color: scheme.primary,
-                    size: 16.sp,
+                    size: 16,
                   ),
-                  SizedBox(width: 6.w),
+                  SizedBox(width: 6),
                   Flexible(
                     child: SelectableText(
                       userHandle,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 12.sp,
+                        fontSize: 12,
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
@@ -408,21 +403,21 @@ class _ProfilePageState extends State<ProfilePage>
             ),
           ],
           if (userProfession.isNotEmpty) ...[
-            SizedBox(height: 6.h),
+            SizedBox(height: 6),
             Text(
               userProfession,
-              style: TextStyle(fontSize: 13.sp, color: scheme.onSurfaceVariant),
+              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
             ),
           ],
 
-          SizedBox(height: 14.h),
+          SizedBox(height: 14),
           if (userBio.isNotEmpty)
             Text(
               userBio,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14.sp, color: scheme.onSurfaceVariant),
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
             ),
-          SizedBox(height: 20.h),
+          SizedBox(height: 20),
           OutlinedButton.icon(
             onPressed: _showEditProfileDialog,
             icon: const Icon(Icons.edit_outlined),
@@ -431,9 +426,9 @@ class _ProfilePageState extends State<ProfilePage>
               foregroundColor: scheme.primary,
               side: BorderSide(color: scheme.primary.withValues(alpha: .35)),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12.r),
+                borderRadius: BorderRadius.circular(12),
               ),
-              padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 11.h),
+              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 11),
             ),
           ),
         ],
@@ -447,11 +442,11 @@ class _ProfilePageState extends State<ProfilePage>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.only(left: 2.w, bottom: 12.h),
+          padding: EdgeInsets.only(left: 2, bottom: 12),
           child: Text(
             'Produktivitas',
             style: TextStyle(
-              fontSize: 17.sp,
+              fontSize: 17,
               fontWeight: FontWeight.w700,
               color: scheme.onSurface,
             ),
@@ -467,22 +462,22 @@ class _ProfilePageState extends State<ProfilePage>
                 color: scheme.primary,
               ),
             ),
-            SizedBox(width: 9.w),
+            SizedBox(width: 9),
             Expanded(
               child: _StatCard(
                 title: 'Selesai',
                 value: stats['completed'] ?? 0,
                 icon: Icons.check_circle_outline_rounded,
-                color: const Color(0xFF588A72),
+                color: scheme.secondary,
               ),
             ),
-            SizedBox(width: 9.w),
+            SizedBox(width: 9),
             Expanded(
               child: _StatCard(
                 title: 'Tertunda',
                 value: stats['pending'] ?? 0,
                 icon: Icons.pending_outlined,
-                color: const Color(0xFFB88952),
+                color: scheme.tertiary,
               ),
             ),
           ],
@@ -494,7 +489,7 @@ class _ProfilePageState extends State<ProfilePage>
   Widget _buildLogoutButton() {
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(
-      height: 58.h,
+      height: 58,
       width: double.infinity,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
@@ -507,15 +502,15 @@ class _ProfilePageState extends State<ProfilePage>
             foregroundColor: scheme.onSurface,
             elevation: 0,
             side: BorderSide(color: scheme.outlineVariant),
-            padding: EdgeInsets.symmetric(vertical: 16.h),
+            padding: EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14.r),
+              borderRadius: BorderRadius.circular(14),
             ),
           ),
           icon: const Icon(Icons.logout),
           label: Text(
             'Logout',
-            style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
         ),
       ),
@@ -657,7 +652,7 @@ class _ProfilePageState extends State<ProfilePage>
                       prefixIcon: Icon(Icons.person_outline),
                     ),
                   ),
-                  SizedBox(height: 14.h),
+                  SizedBox(height: 14),
                   TextField(
                     controller: _handleController,
                     focusNode: _handleFocus,
@@ -674,7 +669,7 @@ class _ProfilePageState extends State<ProfilePage>
                       ),
                     ),
                   ),
-                  SizedBox(height: 14.h),
+                  SizedBox(height: 14),
                   TextField(
                     controller: _professionController,
                     textCapitalization: TextCapitalization.words,
@@ -683,7 +678,7 @@ class _ProfilePageState extends State<ProfilePage>
                       prefixIcon: Icon(Icons.work_outline),
                     ),
                   ),
-                  SizedBox(height: 14.h),
+                  SizedBox(height: 14),
                   TextField(
                     controller: _bioController,
                     focusNode: _bioFocus,
@@ -808,7 +803,7 @@ class _ProfilePageState extends State<ProfilePage>
                 ),
                 if (_profileImage != null)
                   ListTile(
-                    leading: const Icon(Icons.delete, color: Color(0xFFB96C72)),
+                    leading: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
                     title: const Text('Hapus Foto Profil'),
                     onTap: () {
                       Navigator.pop(context);
@@ -816,7 +811,7 @@ class _ProfilePageState extends State<ProfilePage>
                     },
                   ),
                 ListTile(
-                  leading: const Icon(Icons.cancel, color: Colors.grey),
+                  leading: Icon(Icons.cancel, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   title: const Text('Batal'),
                   onTap: () => Navigator.pop(context),
                 ),
@@ -882,38 +877,34 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 13.h),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: scheme.outlineVariant, width: 1),
-      ),
+    return ThemedCard(
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+      color: color.withValues(alpha: .08),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            padding: EdgeInsets.all(7.sp),
+            padding: EdgeInsets.all(7),
             decoration: BoxDecoration(
               color: color.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(10.r),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: color, size: 18.sp),
+            child: Icon(icon, color: color, size: 18),
           ),
-          SizedBox(height: 8.h),
+          SizedBox(height: 8),
           Text(
             value.toString(),
             style: TextStyle(
-              fontSize: 21.sp,
+              fontSize: 21,
               height: 1,
               fontWeight: FontWeight.w700,
               color: scheme.onSurface,
             ),
           ),
-          SizedBox(height: 5.h),
+          SizedBox(height: 5),
           Text(
             title,
-            style: TextStyle(fontSize: 10.sp, color: scheme.onSurfaceVariant),
+            style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
