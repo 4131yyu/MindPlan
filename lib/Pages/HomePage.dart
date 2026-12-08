@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -40,6 +41,9 @@ class _HomePageState extends State<HomePage>
   int _tabIndex = 0;
   Task? _lastDeletedTask;
   int? _lastDeletedIndex;
+  static const _filterStatusKey = 'mindplan.home.filter_status.v1';
+  static const _filterPriorityKey = 'mindplan.home.filter_priority.v1';
+  static const _sortByKey = 'mindplan.home.sort_by.v1';
 
   @override
   bool get wantKeepAlive => true;
@@ -55,13 +59,53 @@ class _HomePageState extends State<HomePage>
     );
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging && mounted) {
-        setState(() => _tabIndex = _tabController.index);
+        final nextIndex = _tabController.index;
+        if (_tabIndex == nextIndex) return;
+        setState(() => _tabIndex = nextIndex);
+        unawaited(
+          SharedPreferences.getInstance().then(
+            (preferences) => preferences.setInt(_filterStatusKey, nextIndex),
+          ),
+        );
       }
     });
+    _loadHomePreferences();
     taskDataRevision.addListener(_handleTaskDataChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncCurrentTaskReminders();
     });
+  }
+
+  Future<void> _loadHomePreferences() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final savedStatus = preferences.getInt(_filterStatusKey) ?? 0;
+    final safeStatus = savedStatus
+        .clamp(0, _tabController.length - 1)
+        .toInt();
+    final savedPriority = preferences.getString(_filterPriorityKey) ?? 'Semua';
+    const validPriorities = {'Semua', 'Tinggi', 'Sedang', 'Rendah'};
+    final savedSort = TaskSort.values.where(
+      (value) => value.name == preferences.getString(_sortByKey),
+    );
+    setState(() {
+      _tabIndex = safeStatus;
+      _priority = validPriorities.contains(savedPriority) ? savedPriority : 'Semua';
+      _sort = savedSort.isEmpty ? TaskSort.deadline : savedSort.first;
+      _tabController.index = safeStatus;
+    });
+  }
+
+  Future<void> _setPriority(String value) async {
+    setState(() => _priority = value);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_filterPriorityKey, value);
+  }
+
+  Future<void> _setSort(TaskSort value) async {
+    setState(() => _sort = value);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_sortByKey, value.name);
   }
 
   Future<void> refresh() async {
@@ -275,10 +319,8 @@ class _HomePageState extends State<HomePage>
                     child: _FilterBar(
                       priority: _priority,
                       sort: _sort,
-                      onPriorityChanged:
-                          (value) => setState(() => _priority = value),
-                      onSortChanged:
-                          (value) => setState(() => _sort = value),
+                      onPriorityChanged: _setPriority,
+                      onSortChanged: _setSort,
                     ),
                   ),
                 ),
@@ -937,7 +979,47 @@ class _StatTile extends StatelessWidget {
 
 enum TaskSort { deadline, priority, title }
 
-class _FilterBar extends StatelessWidget {
+class _SortMenuSurface extends StatelessWidget {
+  final Widget child;
+
+  const _SortMenuSurface({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh.withValues(alpha: .96),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: scheme.primary.withValues(alpha: .24),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: scheme.shadow.withValues(alpha: .18),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 180),
+              child: SingleChildScrollView(child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterBar extends StatefulWidget {
   final String priority;
   final TaskSort sort;
   final ValueChanged<String> onPriorityChanged;
@@ -949,6 +1031,152 @@ class _FilterBar extends StatelessWidget {
     required this.onPriorityChanged,
     required this.onSortChanged,
   });
+
+  @override
+  State<_FilterBar> createState() => _FilterBarState();
+}
+
+class _FilterBarState extends State<_FilterBar>
+    with SingleTickerProviderStateMixin {
+  final LayerLink _sortMenuLink = LayerLink();
+  late final AnimationController _sortMenuController;
+  OverlayEntry? _sortMenuEntry;
+
+  @override
+  void initState() {
+    super.initState();
+    _sortMenuController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 360),
+      reverseDuration: const Duration(milliseconds: 200),
+    );
+  }
+
+  @override
+  void dispose() {
+    _sortMenuEntry?.remove();
+    _sortMenuController.dispose();
+    super.dispose();
+  }
+
+  void _toggleSortMenu() {
+    if (_sortMenuEntry != null) {
+      _closeSortMenu();
+      return;
+    }
+    final overlay = Overlay.of(context);
+    _sortMenuEntry = OverlayEntry(
+      builder: (overlayContext) {
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _closeSortMenu,
+                child: const SizedBox.expand(),
+              ),
+            ),
+            CompositedTransformFollower(
+              link: _sortMenuLink,
+              showWhenUnlinked: false,
+              targetAnchor: Alignment.bottomRight,
+              followerAnchor: Alignment.topRight,
+              offset: const Offset(0, 8),
+              child: Material(
+                color: Colors.transparent,
+                child: AnimatedBuilder(
+                  animation: _sortMenuController,
+                  builder: (context, child) => Opacity(
+                    opacity: _sortMenuController.value,
+                    child: Transform.translate(
+                      offset: Offset(
+                        0,
+                        -10 * (1 - _sortMenuController.value),
+                      ),
+                      child: Transform.scale(
+                        scale: .96 + .04 * _sortMenuController.value,
+                        alignment: Alignment.topRight,
+                        child: child,
+                      ),
+                    ),
+                  ),
+                  child: _SortMenuSurface(
+                      child: SizedBox(
+                        width: (MediaQuery.sizeOf(overlayContext).width - 32)
+                            .clamp(0.0, 224.0)
+                            .toDouble(),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _buildSortOption(
+                              overlayContext,
+                              TaskSort.deadline,
+                              'Urutkan deadline',
+                            ),
+                            _buildSortOption(
+                              overlayContext,
+                              TaskSort.priority,
+                              'Urutkan prioritas',
+                            ),
+                            _buildSortOption(
+                              overlayContext,
+                              TaskSort.title,
+                              'Urutkan judul',
+                            ),
+                          ],
+                        ),
+                      ),
+                  ),
+                  ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    overlay.insert(_sortMenuEntry!);
+    _sortMenuController.forward(from: 0);
+  }
+
+  Widget _buildSortOption(
+    BuildContext context,
+    TaskSort value,
+    String label,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = widget.sort == value;
+    return InkWell(
+      onTap: () {
+        _closeSortMenu();
+        widget.onSortChanged(value);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? scheme.primary : scheme.onSurface,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+            if (selected) Icon(Icons.check_rounded, color: scheme.primary, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _closeSortMenu() async {
+    final entry = _sortMenuEntry;
+    if (entry == null) return;
+    await _sortMenuController.reverse();
+    entry.remove();
+    if (identical(_sortMenuEntry, entry)) _sortMenuEntry = null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -965,44 +1193,30 @@ class _FilterBar extends StatelessWidget {
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
                 label: Text(value),
-                selected: priority == value,
+                selected: widget.priority == value,
                 selectedColor:
                     isDark
                         ? scheme.primary.withValues(alpha: .22)
                         : scheme.primaryContainer,
                 labelStyle: TextStyle(
                   color:
-                      priority == value
+                      widget.priority == value
                           ? (isDark ? scheme.primary : scheme.onPrimaryContainer)
                           : scheme.onSurfaceVariant,
                   fontWeight:
-                      priority == value ? FontWeight.w700 : FontWeight.w500,
+                    widget.priority == value ? FontWeight.w700 : FontWeight.w500,
                 ),
                 shape: const StadiumBorder(side: BorderSide.none),
                 side: BorderSide.none,
-                onSelected: (_) => onPriorityChanged(value),
+                onSelected: (_) => widget.onPriorityChanged(value),
               ),
             ),
           ),
-          PopupMenuButton<TaskSort>(
-            tooltip: 'Urutkan tugas',
-            onSelected: onSortChanged,
-            itemBuilder:
-                (_) => const [
-                  PopupMenuItem(
-                    value: TaskSort.deadline,
-                    child: Text('Urutkan deadline'),
-                  ),
-                  PopupMenuItem(
-                    value: TaskSort.priority,
-                    child: Text('Urutkan prioritas'),
-                  ),
-                  PopupMenuItem(
-                    value: TaskSort.title,
-                    child: Text('Urutkan judul'),
-                  ),
-                ],
-            child: Chip(
+          CompositedTransformTarget(
+            link: _sortMenuLink,
+            child: ActionChip(
+              tooltip: 'Urutkan tugas',
+              onPressed: _toggleSortMenu,
               backgroundColor:
                   isDark
                       ? scheme.primary.withValues(alpha: .22)
@@ -1014,7 +1228,7 @@ class _FilterBar extends StatelessWidget {
                 size: 18,
                 color: isDark ? scheme.primary : scheme.onPrimaryContainer,
               ),
-              label: Text(switch (sort) {
+              label: Text(switch (widget.sort) {
                 TaskSort.deadline => 'Deadline',
                 TaskSort.priority => 'Prioritas',
                 TaskSort.title => 'Judul',
