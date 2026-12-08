@@ -622,8 +622,9 @@ class _CategoryBreakdownChart extends StatelessWidget {
       subtitle: 'Distribusi tugas per kategori',
       child: Column(
         children: [
+          const SizedBox(height: 24),
           SizedBox(
-            height: 180,
+            height: 260,
             child: PieChart(
               PieChartData(
                 sectionsSpace: 6,
@@ -632,7 +633,7 @@ class _CategoryBreakdownChart extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 36),
+          const SizedBox(height: 24),
           Wrap(
             spacing: 20,
             runSpacing: 8,
