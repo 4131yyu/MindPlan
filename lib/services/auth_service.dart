@@ -60,6 +60,7 @@ class AuthService {
       );
       final user = credential.user;
       if (user == null) throw StateError('Firebase tidak mengembalikan akun.');
+      await user.updateDisplayName(normalizedUsername);
       await _firestore.runTransaction<void>((transaction) async {
         final snapshot = await transaction.get(usernameRef);
         if (snapshot.exists) throw const UsernameAlreadyExistsException();
@@ -73,20 +74,14 @@ class AuthService {
         'uid': user.uid,
         'username': normalizedUsername,
         'email': emailToUse,
-        'name':
-            displayName?.trim().isNotEmpty == true
-                ? displayName!.trim()
-                : normalizedUsername,
+        'name': normalizedUsername,
         'createdAt': FieldValue.serverTimestamp(),
       });
       await user.sendEmailVerification();
       await _syncSession(
         user,
         username: normalizedUsername,
-        name:
-            displayName?.trim().isNotEmpty == true
-                ? displayName!.trim()
-                : normalizedUsername,
+        name: normalizedUsername,
       );
       return credential;
     } catch (_) {
@@ -247,26 +242,32 @@ class AuthService {
     final profileRef = _firestore.collection('users').doc(user.uid);
     final snapshot = await profileRef.get();
     final profile = snapshot.data() ?? <String, dynamic>{};
-    final resolvedName =
-        name ??
-        (profile['name'] as String?) ??
-        user.displayName ??
-        user.email?.split('@').first ??
-        'Pengguna';
+    final emailName = user.email?.split('@').first;
+    final storedUsername = profile['username']?.toString().trim() ?? '';
+    final storedName = profile['name']?.toString().trim() ?? '';
+    final displayName = user.displayName?.trim() ?? '';
+    final emailUsername = emailName?.trim() ?? '';
     final resolvedUsername =
         username ??
-        (profile['username'] as String?) ??
-        user.email?.split('@').first.toLowerCase() ??
-        user.uid;
-    if (!snapshot.exists) {
-      await profileRef.set({
-        'uid': user.uid,
-        'username': resolvedUsername,
-        'email': user.email ?? '',
-        'name': resolvedName,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    }
+        (storedUsername.isNotEmpty
+            ? storedUsername
+            : (displayName.isNotEmpty
+                ? displayName
+                : (emailUsername.isNotEmpty ? emailUsername : user.uid)));
+    final resolvedName =
+        name ??
+        (storedName.isNotEmpty
+            ? storedName
+            : (displayName.isNotEmpty
+                ? displayName
+                : (emailUsername.isNotEmpty ? emailUsername : 'Pengguna')));
+    await profileRef.set({
+      'uid': user.uid,
+      'username': resolvedUsername,
+      'email': user.email ?? '',
+      'name': resolvedName,
+      if (!snapshot.exists) 'createdAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
     UserSession.instance.login(
       resolvedUsername,
       resolvedName,

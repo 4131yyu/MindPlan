@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:project_application_uas/Pages/main_page.dart';
 // import 'HomePage.dart';
 import 'register_screen.dart';
@@ -28,6 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool showPassword = false;
   bool _isLoading = false;
   bool _isGoogleLoading = false;
+  final TextEditingController _resetEmailController = TextEditingController();
 
   void _resetForm() {
     usernameController.clear();
@@ -121,6 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     usernameController.dispose();
     passwordController.dispose();
+    _resetEmailController.dispose();
     usernameFocusNode.dispose();
     passwordFocusNode.dispose();
     super.dispose();
@@ -295,6 +298,20 @@ class _LoginScreenState extends State<LoginScreen> {
                             .fadeIn(duration: 600.ms)
                             .slideY(begin: 0.3, end: 0),
                         SizedBox(height: 24),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _showPasswordResetDialog,
+                            style: TextButton.styleFrom(
+                              foregroundColor: colorScheme.primary,
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              minimumSize: const Size(0, 32),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text('Lupa kata sandi?'),
+                          ),
+                        ),
+                        SizedBox(height: 16),
                         SizedBox(
                           height: 56,
                           width: double.infinity,
@@ -414,6 +431,64 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       ),
     );
+  }
+
+  void _showPasswordResetDialog() {
+    _resetEmailController.text = usernameController.text.trim();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final scheme = Theme.of(dialogContext).colorScheme;
+        return AlertDialog(
+          backgroundColor: scheme.surfaceContainerLow,
+          title: const Text('Atur ulang kata sandi'),
+          content: TextField(
+            controller: _resetEmailController,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(
+              labelText: 'Email',
+              prefixIcon: Icon(Icons.email_outlined),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => _sendPasswordReset(dialogContext),
+              child: const Text('Kirim Tautan Reset'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _sendPasswordReset(BuildContext dialogContext) async {
+    final email = _resetEmailController.text.trim();
+    if (email.isEmpty || !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      NotificationHelper.showWarning(
+        context: context,
+        message: 'Masukkan alamat email yang valid.',
+      );
+      return;
+    }
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      if (!dialogContext.mounted) return;
+      Navigator.pop(dialogContext);
+      NotificationHelper.showSuccess(
+        context: dialogContext,
+        message: 'Tautan reset dikirim ke $email.',
+      );
+    } on FirebaseAuthException catch (error) {
+      if (!dialogContext.mounted) return;
+      NotificationHelper.showError(
+        context: dialogContext,
+        message: error.message ?? 'Gagal mengirim tautan reset.',
+      );
+    }
   }
 
   InputDecoration _inputDecoration(BuildContext context, String hint) {

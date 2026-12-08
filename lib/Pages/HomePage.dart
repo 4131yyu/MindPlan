@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../utility/task_card.dart';
 import '../utility/task_data.dart';
@@ -784,13 +786,57 @@ class _HomePageState extends State<HomePage>
   }
 }
 
-class _DashboardHeader extends StatelessWidget {
+class _DashboardHeader extends StatefulWidget {
   final Map<String, int> stats;
 
   const _DashboardHeader({required this.stats});
 
   @override
+  State<_DashboardHeader> createState() => _DashboardHeaderState();
+}
+
+class _DashboardHeaderState extends State<_DashboardHeader> {
+  Stream<DocumentSnapshot<Map<String, dynamic>>>? _profileStream;
+  String? _streamUserId;
+
+  @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    final userId = user?.uid;
+    if (userId != _streamUserId) {
+      _streamUserId = userId;
+      _profileStream = userId == null
+          ? null
+          : FirebaseFirestore.instance.collection('users').doc(userId).snapshots();
+    }
+    final fallback = _fallbackUsername(user);
+    final stream = _profileStream;
+    if (stream == null) return _buildContent(context, fallback);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        final storedUsername = snapshot.data?.data()?['username']
+            ?.toString()
+            .trim();
+        final displayUsername =
+            storedUsername != null && storedUsername.isNotEmpty
+                ? storedUsername
+                : fallback;
+        return _buildContent(context, displayUsername);
+      },
+    );
+  }
+
+  String _fallbackUsername(User? user) {
+    final displayName = user?.displayName?.trim() ?? '';
+    if (displayName.isNotEmpty) return displayName;
+    final email = user?.email?.trim() ?? '';
+    final emailName = email.contains('@') ? email.split('@').first.trim() : '';
+    if (emailName.isNotEmpty) return emailName;
+    return 'Selamat datang';
+  }
+
+  Widget _buildContent(BuildContext context, String displayUsername) {
     final formatter = DateFormat('EEEE, dd MMMM', 'id_ID');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
@@ -798,10 +844,12 @@ class _DashboardHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Halo, selamat datang',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            'Halo, $displayUsername',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
@@ -816,7 +864,7 @@ class _DashboardHeader extends StatelessWidget {
               Expanded(
                 child: _StatTile(
                   label: 'Total',
-                  value: stats['total'] ?? 0,
+                  value: widget.stats['total'] ?? 0,
                   color: Theme.of(context).colorScheme.primary,
                 ),
               ),
@@ -824,7 +872,7 @@ class _DashboardHeader extends StatelessWidget {
               Expanded(
                 child: _StatTile(
                   label: 'Selesai',
-                  value: stats['completed'] ?? 0,
+                  value: widget.stats['completed'] ?? 0,
                   color: Theme.of(context).colorScheme.secondary,
                 ),
               ),
@@ -832,7 +880,7 @@ class _DashboardHeader extends StatelessWidget {
               Expanded(
                 child: _StatTile(
                   label: 'Hari ini',
-                  value: stats['today'] ?? 0,
+                  value: widget.stats['today'] ?? 0,
                   color: Theme.of(context).colorScheme.tertiary,
                 ),
               ),

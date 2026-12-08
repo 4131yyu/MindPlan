@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../utility/category_data.dart';
 import '../utility/task_data.dart';
 import '../utility/notification.dart';
+import '../utility/themed_surface.dart';
 
 class CategoryPage extends StatefulWidget {
   const CategoryPage({super.key});
@@ -68,8 +69,9 @@ class _CategoryPageState extends State<CategoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+    return ThemedScaffoldBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Kategori Mata Kuliah'),
         centerTitle: false,
@@ -80,7 +82,7 @@ class _CategoryPageState extends State<CategoryPage> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 800),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 110),
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 110),
               children: [
                 Text(
                   'Atur kategorimu',
@@ -93,12 +95,8 @@ class _CategoryPageState extends State<CategoryPage> {
                   'Buat daftar mata kuliah agar setiap tugas lebih rapi dan mudah dicari.',
                 ),
                 const SizedBox(height: 20),
-                Container(
+                ThemedCard(
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -134,6 +132,7 @@ class _CategoryPageState extends State<CategoryPage> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -141,8 +140,10 @@ class _CategoryPageState extends State<CategoryPage> {
     final isDefault = defaultCategories.contains(category);
     final count =
         currentUserTasks.where((task) => task.category == category).length;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ThemedCard(
+      padding: EdgeInsets.zero,
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: Theme.of(context).colorScheme.primaryContainer,
@@ -168,11 +169,12 @@ class _CategoryPageState extends State<CategoryPage> {
                 : IconButton(
                   tooltip: 'Hapus kategori',
                   onPressed: () => _removeCategory(category),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline,
-                    color: Color(0xFFB96C72),
+                    color: Theme.of(context).colorScheme.error,
                   ),
                 ),
+      ),
       ),
     );
   }
