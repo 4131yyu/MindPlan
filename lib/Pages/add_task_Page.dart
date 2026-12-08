@@ -31,14 +31,98 @@ class _AddTaskPageState extends State<AddTaskPage> {
   String _priority = 'Sedang';
   String _taskType = 'Individu';
   int? _reminderMinutesBefore;
-  String _category = taskCategories.isEmpty ? 'Lainnya' : taskCategories.first;
+  String _category = 'Lainnya';
   List<Uint8List> _images = [];
   final List<Subtask> _subtasks = [];
   final TextEditingController _subtaskController = TextEditingController();
+  bool _isSaving = false;
+  bool _lastUnsavedChanges = false;
+
+  bool get _hasUnsavedChanges =>
+      _titleController.text.trim().isNotEmpty ||
+      _descriptionController.text.trim().isNotEmpty ||
+      _deadline != null ||
+      _priority != 'Sedang' ||
+      _category != 'Lainnya' ||
+      _images.isNotEmpty ||
+      _subtasks.isNotEmpty;
+
+  Future<bool> _confirmDiscardChanges() async {
+    final scheme = Theme.of(context).colorScheme;
+    final discard = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: scheme.surfaceContainerHigh.withValues(alpha: .96),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        surfaceTintColor: scheme.primary.withValues(alpha: .04),
+        child: ThemedCard(
+          color: scheme.surfaceContainerHigh.withValues(alpha: .96),
+          borderRadius: 24,
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: scheme.error.withValues(alpha: .14),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(Icons.warning_amber_rounded, color: scheme.error),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Buang perubahan?',
+                style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: scheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Perubahan yang kamu buat belum disimpan. Yakin ingin keluar dari halaman ini?',
+                style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: scheme.onSurface,
+                    ),
+                    child: const Text('Lanjut Edit'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: scheme.error,
+                      foregroundColor: scheme.onError,
+                    ),
+                    child: const Text('Buang'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return discard ?? false;
+  }
 
   @override
   void initState() {
     super.initState();
+    _lastUnsavedChanges = _hasUnsavedChanges;
+    _titleController.addListener(_handleTextChanged);
+    _descriptionController.addListener(_handleTextChanged);
     categoryDataRevision.addListener(_handleCategoryDataChanged);
     unawaited(bindCurrentUserCategorySync());
   }
@@ -47,9 +131,18 @@ class _AddTaskPageState extends State<AddTaskPage> {
     if (mounted) setState(() {});
   }
 
+  void _handleTextChanged() {
+    final hasChanges = _hasUnsavedChanges;
+    if (hasChanges == _lastUnsavedChanges) return;
+    _lastUnsavedChanges = hasChanges;
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     categoryDataRevision.removeListener(_handleCategoryDataChanged);
+    _titleController.removeListener(_handleTextChanged);
+    _descriptionController.removeListener(_handleTextChanged);
     _titleController.dispose();
     _descriptionController.dispose();
     _deadlineController.dispose();
@@ -190,6 +283,7 @@ class _AddTaskPageState extends State<AddTaskPage> {
     }
     if (!mounted) return;
     refreshCurrentUserTasks();
+    _isSaving = true;
     Navigator.pop(context, true);
   }
 
@@ -214,10 +308,29 @@ class _AddTaskPageState extends State<AddTaskPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffoldBackground(
-      child: Scaffold(
+    return PopScope<Object?>(
+      canPop: !_hasUnsavedChanges || _isSaving,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop || _isSaving || !_hasUnsavedChanges) return;
+        final navigator = Navigator.of(context);
+        final discard = await _confirmDiscardChanges();
+        if (discard && context.mounted) {
+          _isSaving = true;
+          navigator.pop();
+        }
+      },
+      child: ThemedScaffoldBackground(
+        child: Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: const Text('Tugas Baru'), centerTitle: true),
+      appBar: AppBar(
+        title: const Text('Tugas Baru'),
+        centerTitle: true,
+        leading: IconButton(
+          tooltip: 'Kembali',
+          onPressed: () => Navigator.maybePop(context),
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
+      ),
       body: SafeArea(
         top: false,
         child: Center(
@@ -527,6 +640,7 @@ class _AddTaskPageState extends State<AddTaskPage> {
           ),
         ),
       ),
+        ),
       ),
     );
   }
