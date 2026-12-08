@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'dart:convert';
 
 import 'task_model.dart';
 import 'themed_surface.dart';
@@ -239,16 +238,6 @@ class _TaskCardState extends State<TaskCard>
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (currentTask.imageBase64List.isNotEmpty ||
-                                  currentTask.imageBase64 != null) ...[
-                                _TaskImagePreview(
-                                  encodedImage:
-                                      currentTask.imageBase64List.isNotEmpty
-                                          ? currentTask.imageBase64List.first
-                                          : currentTask.imageBase64!,
-                                ),
-                                const SizedBox(width: 12),
-                              ],
                               Container(
                                 width: 4,
                                 height: 72,
@@ -438,30 +427,6 @@ class _TaskCardState extends State<TaskCard>
   }
 }
 
-class _TaskImagePreview extends StatelessWidget {
-  final String encodedImage;
-
-  const _TaskImagePreview({required this.encodedImage});
-
-  @override
-  Widget build(BuildContext context) {
-    try {
-      final imageBytes = base64Decode(encodedImage);
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Image.memory(
-          imageBytes,
-          width: 56,
-          height: 72,
-          fit: BoxFit.cover,
-        ),
-      );
-    } on FormatException {
-      return const SizedBox.shrink();
-    }
-  }
-}
-
 class _MetaChip extends StatelessWidget {
   final ColorScheme colorScheme;
   final IconData icon;
@@ -549,72 +514,6 @@ class _SubtasksPreview extends StatelessWidget {
             valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
           ),
         ),
-        const SizedBox(height: 4),
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          children:
-              task.subtasks.take(3).map((subtask) {
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color:
-                        subtask.isDone
-                            ? colorScheme.primary.withValues(alpha: 0.15)
-                            : colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color:
-                          subtask.isDone
-                              ? colorScheme.primary.withValues(alpha: 0.3)
-                              : colorScheme.outlineVariant,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        subtask.isDone
-                            ? Icons.check_circle
-                            : Icons.radio_button_unchecked,
-                        size: 12,
-                        color:
-                            subtask.isDone
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        subtask.title,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color:
-                              subtask.isDone
-                                  ? colorScheme.primary
-                                  : colorScheme.onSurfaceVariant,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-        ),
-        if (task.subtasks.length > 3)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              '+${task.subtasks.length - 3} subtugas lainnya...',
-              style: TextStyle(
-                fontSize: 10,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
       ],
     );
   }

@@ -88,16 +88,6 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     if (!mounted) return;
     widget.onTaskUpdated?.call();
 
-    // ScaffoldMessenger.of(context).showSnackBar(
-    //   SnackBar(
-    //     content: Text(
-    //       currentTask.isDone
-    //           ? 'Tugas ditandai selesai'
-    //           : 'Tugas ditandai belum selesai',
-    //     ),
-    //     duration: const Duration(seconds: 2),
-    //   ),
-    // );
     NotificationHelper.showInfo(
       context: context,
       message:
