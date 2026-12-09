@@ -101,27 +101,85 @@ class ThemedCard extends StatelessWidget {
     final shape = borderRadiusGeometry ?? BorderRadius.circular(radius);
     final isDark = scheme.brightness == Brightness.dark;
 
+    if (style == AppUiStyle.glassmorphism) {
+      final baseColor =
+          isDark
+              ? scheme.surfaceContainerHighest.withValues(alpha: .58)
+              : scheme.surface.withValues(alpha: .76);
+      final suppliedColor = color;
+      final tintedColor =
+          suppliedColor == null
+              ? baseColor
+              : Color.alphaBlend(
+                suppliedColor.withValues(alpha: .22),
+                baseColor,
+              );
+      final gradientColors =
+          isDark
+              ? [
+                Color.alphaBlend(
+                  Colors.white.withValues(alpha: .12),
+                  tintedColor,
+                ),
+                Color.alphaBlend(
+                  Colors.white.withValues(alpha: .03),
+                  tintedColor,
+                ),
+              ]
+              : [
+                Color.alphaBlend(
+                  Colors.white.withValues(alpha: .72),
+                  tintedColor,
+                ),
+                Color.alphaBlend(
+                  Colors.white.withValues(alpha: .55),
+                  tintedColor,
+                ),
+              ];
+      return Container(
+        margin: margin,
+        decoration: BoxDecoration(
+          borderRadius: shape,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? .28 : .08),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: shape,
+          clipBehavior: Clip.antiAlias,
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: gradientColors,
+                ),
+                borderRadius: shape,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: isDark ? .22 : .65),
+                  width: 1.1,
+                ),
+              ),
+              child: Padding(padding: padding, child: child),
+            ),
+          ),
+        ),
+      );
+    }
+
     final decoration = switch (style) {
       AppUiStyle.minimalist => BoxDecoration(
         color: color ?? scheme.surfaceContainerLow,
         borderRadius: shape,
         border: Border.all(color: scheme.outlineVariant, width: 1),
       ),
-      AppUiStyle.glassmorphism => BoxDecoration(
-        color:
-            isDark
-                ? (color?.withValues(alpha: .12) ??
-                    Colors.white.withValues(alpha: .07))
-                : (color ?? scheme.surfaceContainerLow.withValues(alpha: .72)),
-        borderRadius: shape,
-        border: Border.all(
-          color:
-              isDark
-                  ? Colors.white.withValues(alpha: .16)
-                  : scheme.primary.withValues(alpha: .22),
-          width: 1,
-        ),
-      ),
+      AppUiStyle.glassmorphism => const BoxDecoration(),
       AppUiStyle.softElevated => BoxDecoration(
         color: color ?? scheme.surfaceContainerLow,
         borderRadius: shape,
@@ -165,45 +223,82 @@ class ThemedFloatingSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    if (AppTheme.uiStyle.value != AppUiStyle.glassmorphism) {
-      return ThemedCard(
-        padding: padding,
-        margin: margin,
-        borderRadius: borderRadius,
-        borderRadiusGeometry: borderRadiusGeometry,
-        child: child,
-      );
-    }
-
-    final isDark = scheme.brightness == Brightness.dark;
-    final shape =
-        borderRadiusGeometry ?? BorderRadius.circular(borderRadius);
-    return Container(
+    return ThemedCard(
+      padding: padding,
       margin: margin,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: shape,
-        border: Border.all(
-          color:
-              isDark
-                  ? Colors.white.withValues(alpha: .16)
-                  : scheme.primary.withValues(alpha: .22),
-          width: 1,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: shape,
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color:
-                  isDark
-                      ? Colors.white.withValues(alpha: .07)
-                      : scheme.surface.withValues(alpha: .72),
-            ),
-            child: Padding(padding: padding, child: child),
+      borderRadius: borderRadius,
+      borderRadiusGeometry: borderRadiusGeometry,
+      child: child,
+    );
+  }
+}
+
+class ThemedAlertDialog extends StatelessWidget {
+  const ThemedAlertDialog({
+    super.key,
+    this.title,
+    this.content,
+    this.actions,
+    this.backgroundColor,
+  });
+
+  final Widget? title;
+  final Widget? content;
+  final List<Widget>? actions;
+  final Color? backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: ThemedCard(
+        padding: EdgeInsets.zero,
+        borderRadius: 24,
+        color: backgroundColor,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 520,
+            maxHeight: screenHeight * .82,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (title != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+                  child: DefaultTextStyle.merge(
+                    style: textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                    child: title!,
+                  ),
+                ),
+              if (content != null)
+                Flexible(
+                  fit: FlexFit.loose,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                    child: DefaultTextStyle.merge(
+                      style: textTheme.bodyMedium,
+                      child: content!,
+                    ),
+                  ),
+                ),
+              if (actions != null && actions!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: actions!,
+                  ),
+                ),
+            ],
           ),
         ),
       ),

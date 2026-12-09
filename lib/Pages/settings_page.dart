@@ -45,7 +45,7 @@ class _SettingsPageState extends State<SettingsPage> {
       var permissionGranted = false;
       try {
         permissionGranted =
-            await ReminderService.instance.requestNotificationPermission();
+            await ReminderService.instance.requestPermissions();
       } catch (error) {
         debugPrint('Permintaan izin notifikasi gagal: $error');
       }
@@ -79,18 +79,14 @@ class _SettingsPageState extends State<SettingsPage> {
     for (final task in currentUserTasks) {
       final minutesBefore = task.effectiveReminderMinutesBefore;
       try {
-        if (!enabled || task.isDone || minutesBefore == null) {
-          await ReminderService.instance.cancelTaskReminder(
-            task.reminderNotificationId,
-          );
-        } else {
-          await ReminderService.instance.scheduleTaskReminder(
-            id: task.reminderNotificationId,
-            title: task.title,
-            deadline: task.deadline,
-            reminderOffsetMinutes: minutesBefore,
-          );
-        }
+        await ReminderService.instance.scheduleTaskReminder(
+          taskId: task.id,
+          title: task.title,
+          deadline: task.deadline,
+          reminderOffsetMinutes: minutesBefore,
+          enabled: enabled,
+          isCompleted: task.isDone,
+        );
       } catch (error) {
         debugPrint('Gagal menyinkronkan pengingat tugas: $error');
       }
@@ -409,7 +405,7 @@ class _SettingsPageState extends State<SettingsPage> {
     showDialog(
       context: context,
       builder:
-          (context) => AlertDialog(
+          (context) => ThemedAlertDialog(
             title: const Text('Profil Pengguna'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -449,27 +445,31 @@ class _SettingsPageState extends State<SettingsPage> {
   void _showLogoutConfirmation(BuildContext context) {
     showDialog(
       context: context,
-      builder:
-          (context) => AlertDialog(
-            title: const Text('Konfirmasi Keluar'),
-            content: const Text('Apakah Anda yakin ingin keluar dari akun?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFB96C72),
-                ),
-                onPressed: () async {
-                  Navigator.pop(context);
-                  await _performLogout(context);
-                },
-                child: const Text('Keluar'),
-              ),
-            ],
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final scheme = theme.colorScheme;
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: ThemedCard(
+            borderRadius: 24,
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(width: 48, height: 48, decoration: BoxDecoration(color: scheme.error.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.logout_rounded, color: scheme.error)),
+              const SizedBox(height: 16),
+              Text('Keluar dari akun?', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: scheme.onSurface)),
+              const SizedBox(height: 8),
+              Text('Kamu perlu masuk kembali untuk mengakses akun MindPlan.', style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 24),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Batal')),
+                const SizedBox(width: 8),
+                FilledButton(style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError), onPressed: () async { Navigator.pop(dialogContext); await _performLogout(context); }, child: const Text('Keluar')),
+              ]),
+            ]),
           ),
+        );
+      },
     );
   }
 
@@ -482,7 +482,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _showDeleteAccountConfirmation() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => ThemedAlertDialog(
         title: const Text('Hapus akun secara permanen?'),
         content: const Text('Semua tugas, kategori, dan data akun akan dihapus. Tindakan ini tidak dapat dibatalkan.'),
         actions: [

@@ -174,11 +174,37 @@ class AppTheme {
         elevation: isSoftElevated ? 2 : 0,
         color:
             style == AppUiStyle.glassmorphism
-                ? cardBackground.withValues(alpha: isDark ? .72 : .78)
+                ? cardBackground.withValues(alpha: isDark ? .90 : .94)
                 : cardBackground,
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.black.withValues(alpha: .08),
         shape: cardShape,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor:
+            style == AppUiStyle.glassmorphism
+                ? (isDark
+                    ? scheme.surfaceContainerHigh.withValues(alpha: .96)
+                    : scheme.surface.withValues(alpha: .98))
+                : scheme.surfaceContainerLow,
+        surfaceTintColor:
+            style == AppUiStyle.glassmorphism
+                ? scheme.primary.withValues(alpha: .06)
+                : Colors.transparent,
+        elevation: 16,
+        shadowColor: Colors.black.withValues(alpha: isDark ? .28 : .10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(
+            style == AppUiStyle.glassmorphism ? 22 : 20,
+          ),
+          side: BorderSide(
+            color:
+                style == AppUiStyle.glassmorphism
+                    ? Colors.white.withValues(alpha: isDark ? .22 : .65)
+                    : scheme.outlineVariant,
+            width: style == AppUiStyle.glassmorphism ? 1.1 : 1,
+          ),
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 70,

@@ -63,6 +63,35 @@ class _CategoryPageState extends State<CategoryPage> {
       );
       return;
     }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final scheme = theme.colorScheme;
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: ThemedCard(
+            borderRadius: 24,
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(width: 48, height: 48, decoration: BoxDecoration(color: scheme.error.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.category_outlined, color: scheme.error)),
+              const SizedBox(height: 16),
+              Text('Hapus kategori?', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: scheme.onSurface)),
+              const SizedBox(height: 8),
+              Text('Kategori "$category" akan dihapus.', style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 24),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
+                const SizedBox(width: 8),
+                FilledButton(style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError), onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Hapus')),
+              ]),
+            ]),
+          ),
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
     final removed = await removeTaskCategory(category);
     if (removed && mounted) setState(() {});
   }
@@ -154,6 +183,8 @@ class _CategoryPageState extends State<CategoryPage> {
         ),
         title: Text(
           category,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         subtitle: Text('$count tugas'),
