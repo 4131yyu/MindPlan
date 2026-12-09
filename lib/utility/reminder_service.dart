@@ -12,6 +12,8 @@ class ReminderService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
+  bool _notificationPermissionRequested = false;
+  bool _exactAlarmPermissionRequested = false;
 
   Future<void> init() async {
     if (kIsWeb || _initialized) return;
@@ -82,21 +84,90 @@ class ReminderService {
     return true;
   }
 
+  /// Requests notification and exact-alarm access when the platform supports it.
+  /// Exact alarms are optional; scheduling falls back to inexact alarms if denied.
+  Future<bool> requestPermissions() async {
+    if (kIsWeb) return false;
+    if (!_initialized) await init();
+
+    var notificationsAllowed = true;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+      if (androidPlugin != null) {
+        if (!_notificationPermissionRequested) {
+          _notificationPermissionRequested = true;
+          notificationsAllowed =
+              await androidPlugin.requestNotificationsPermission() ?? false;
+        } else {
+          notificationsAllowed =
+              await androidPlugin.areNotificationsEnabled() ?? true;
+        }
+        final canScheduleExact =
+            await androidPlugin.canScheduleExactNotifications() ?? false;
+        if (!canScheduleExact && !_exactAlarmPermissionRequested) {
+          _exactAlarmPermissionRequested = true;
+          await androidPlugin.requestExactAlarmsPermission();
+        }
+      }
+      return notificationsAllowed;
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final iosPlugin = _plugin.resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin
+      >();
+      return await iosPlugin?.requestPermissions(
+            alert: true,
+            badge: true,
+            sound: true,
+          ) ??
+          false;
+    }
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      final macPlugin = _plugin.resolvePlatformSpecificImplementation<
+        MacOSFlutterLocalNotificationsPlugin
+      >();
+      return await macPlugin?.requestPermissions(
+            alert: true,
+            badge: true,
+            sound: true,
+          ) ??
+          false;
+    }
+    return true;
+  }
+
+  int notificationIdForTask(String taskId) {
+    var hash = 0x811c9dc5 & 0x7fffffff;
+    for (final unit in taskId.codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0x7fffffff;
+    }
+    return hash == 0 ? 1 : hash;
+  }
+
   Future<void> scheduleTaskReminder({
-    required int id,
+    required String taskId,
     required String title,
     required DateTime deadline,
     int? reminderOffsetMinutes,
+    bool enabled = true,
+    bool isCompleted = false,
+    bool requestPermission = false,
     String? body,
   }) async {
-    if (kIsWeb || reminderOffsetMinutes == null) return;
-    if (!_initialized) await init();
     if (kIsWeb) return;
+    if (!_initialized) await init();
+    final id = notificationIdForTask(taskId);
+    await _plugin.cancel(id: id);
+    if (!enabled || isCompleted || reminderOffsetMinutes == null) return;
 
     final reminderAt = deadline.subtract(
       Duration(minutes: reminderOffsetMinutes),
     );
     if (!reminderAt.isAfter(DateTime.now())) return;
+
+    if (requestPermission && !await requestPermissions()) return;
 
     var scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
     if (defaultTargetPlatform == TargetPlatform.android) {
@@ -132,11 +203,11 @@ class ReminderService {
     );
   }
 
-  Future<void> cancelTaskReminder(int id) async {
+  Future<void> cancelTaskReminder(String taskId) async {
     if (kIsWeb) return;
     if (!_initialized) await init();
     if (kIsWeb) return;
-    await _plugin.cancel(id: id);
+    await _plugin.cancel(id: notificationIdForTask(taskId));
   }
 
   Future<void> showTestNotification() async {

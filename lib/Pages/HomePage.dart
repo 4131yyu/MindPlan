@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -13,7 +12,6 @@ import '../utility/task_model.dart';
 import '../utility/user_session.dart';
 import '../utility/notification.dart';
 import '../utility/reminder_service.dart';
-import '../utility/app_theme.dart';
 import 'category_page.dart';
 import 'settings_page.dart';
 import 'Task_detail_Page.dart';
@@ -36,6 +34,7 @@ class _HomePageState extends State<HomePage>
   late final AnimationController _menuAnimationController;
   OverlayEntry? _menuOverlayEntry;
   String _searchQuery = '';
+  bool _isLoadingTasks = currentUserTasks.isEmpty;
   String _priority = 'Semua';
   TaskSort _sort = TaskSort.deadline;
   int _tabIndex = 0;
@@ -109,8 +108,14 @@ class _HomePageState extends State<HomePage>
   }
 
   Future<void> refresh() async {
-    await refreshCurrentUserTasks();
-    if (mounted) setState(() {});
+    if (currentUserTasks.isEmpty && mounted) {
+      setState(() => _isLoadingTasks = true);
+    }
+    try {
+      await refreshCurrentUserTasks();
+    } finally {
+      if (mounted) setState(() => _isLoadingTasks = false);
+    }
   }
 
   void _handleTaskDataChanged() {
@@ -337,6 +342,13 @@ class _HomePageState extends State<HomePage>
 
   Widget _buildTaskList() {
     final tasks = _visibleTasks();
+    if (_isLoadingTasks && currentUserTasks.isEmpty) {
+      return Center(
+        child: CircularProgressIndicator(
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      );
+    }
     if (tasks.isEmpty) {
       return RefreshIndicator(
         onRefresh: _refresh,
@@ -450,7 +462,7 @@ class _HomePageState extends State<HomePage>
   }
 
   Future<void> _refresh() async {
-    if (mounted) setState(() {});
+    await refresh();
   }
 
   void _showQuickMenu() {
@@ -599,43 +611,16 @@ class _HomePageState extends State<HomePage>
     BuildContext context, {
     required Widget child,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    final style = AppTheme.uiStyle.value;
     final content = Material(
       color: Colors.transparent,
       elevation: 0,
       child: child,
     );
 
-    final Widget surface;
-    if (style == AppUiStyle.glassmorphism) {
-      final isDark = scheme.brightness == Brightness.dark;
-      const radius = 20.0;
-      surface = ClipRRect(
-        clipBehavior: Clip.antiAlias,
-        borderRadius: BorderRadius.circular(radius),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Container(
-            decoration: BoxDecoration(
-              color: scheme.surface.withValues(alpha: isDark ? .78 : .72),
-              borderRadius: BorderRadius.circular(radius),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: isDark ? .18 : .6),
-                width: 1,
-              ),
-            ),
-            child: content,
-          ),
-        ),
-      );
-    } else {
-      surface = ThemedCard(
-        padding: EdgeInsets.zero,
-        borderRadius: 16,
-        child: content,
-      );
-    }
+    final surface = ThemedCard(
+      padding: EdgeInsets.zero,
+      child: content,
+    );
 
     return PopupMenuTheme(
       data: const PopupMenuThemeData(color: Colors.transparent),
@@ -681,27 +666,31 @@ class _HomePageState extends State<HomePage>
   Future<void> _showLogoutConfirmation() async {
     final shouldLogout = await showDialog<bool>(
       context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: const Text('Konfirmasi keluar'),
-            content: const Text('Apakah Anda yakin ingin keluar dari akun?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor:
-                      Theme.of(dialogContext).colorScheme.errorContainer,
-                  foregroundColor:
-                      Theme.of(dialogContext).colorScheme.onErrorContainer,
-                ),
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Keluar'),
-              ),
-            ],
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final scheme = theme.colorScheme;
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: ThemedCard(
+            borderRadius: 24,
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(width: 48, height: 48, decoration: BoxDecoration(color: scheme.error.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.logout_rounded, color: scheme.error)),
+              const SizedBox(height: 16),
+              Text('Keluar dari akun?', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: scheme.onSurface)),
+              const SizedBox(height: 8),
+              Text('Kamu perlu masuk kembali untuk mengakses akun MindPlan.', style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 24),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
+                const SizedBox(width: 8),
+                FilledButton(style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError), onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Keluar')),
+              ]),
+            ]),
           ),
+        );
+      },
     );
     if (shouldLogout != true || !mounted) return;
     await UserSession.instance.logout();
@@ -738,7 +727,7 @@ class _HomePageState extends State<HomePage>
     showDialog<void>(
       context: context,
       builder:
-          (dialogContext) => AlertDialog(
+          (dialogContext) => ThemedAlertDialog(
             title: const Text('Hapus tugas?'),
             content: Text('Tugas “${task.title}” akan dihapus.'),
             actions: [
@@ -767,9 +756,7 @@ class _HomePageState extends State<HomePage>
     if (!deleteTask(task.id) || !mounted) return;
     setState(() {});
     try {
-      await ReminderService.instance.cancelTaskReminder(
-        task.reminderNotificationId,
-      );
+      await ReminderService.instance.cancelTaskReminder(task.id);
     } catch (error) {
       debugPrint('Gagal membatalkan pengingat tugas: $error');
     }
@@ -809,18 +796,13 @@ class _HomePageState extends State<HomePage>
       final remindersEnabled =
           enabled ??
           (preferences.getBool(taskRemindersEnabledPreferenceKey) ?? true);
-      final minutesBefore = task.effectiveReminderMinutesBefore;
-      if (!remindersEnabled || task.isDone || minutesBefore == null) {
-        await ReminderService.instance.cancelTaskReminder(
-          task.reminderNotificationId,
-        );
-        return;
-      }
       await ReminderService.instance.scheduleTaskReminder(
-        id: task.reminderNotificationId,
+        taskId: task.id,
         title: task.title,
         deadline: task.deadline,
-        reminderOffsetMinutes: minutesBefore,
+        reminderOffsetMinutes: task.effectiveReminderMinutesBefore,
+        enabled: remindersEnabled,
+        isCompleted: task.isDone,
       );
     } catch (error) {
       debugPrint('Gagal menyinkronkan pengingat tugas: $error');
@@ -986,34 +968,12 @@ class _SortMenuSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh.withValues(alpha: .96),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: scheme.primary.withValues(alpha: .24),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: scheme.shadow.withValues(alpha: .18),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 180),
-              child: SingleChildScrollView(child: child),
-            ),
-          ),
-        ),
+    return ThemedCard(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      borderRadius: 18,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 180),
+        child: SingleChildScrollView(child: child),
       ),
     );
   }

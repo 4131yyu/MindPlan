@@ -20,6 +20,7 @@ class ScheduleWidget extends StatefulWidget {
 class _ScheduleWidgetState extends State<ScheduleWidget> {
   DateTime _selectedDate = DateTime.now();
   final CalendarController _calendarController = CalendarController();
+  bool _isLoadingTasks = currentUserTasks.isEmpty;
 
   @override
   void dispose() {
@@ -45,8 +46,8 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
   void initState() {
     super.initState();
     _calendarController.selectedDate = _selectedDate;
-    refreshCurrentUserTasks().then((_) {
-      if (mounted) setState(() {});
+    refreshCurrentUserTasks().whenComplete(() {
+      if (mounted) setState(() => _isLoadingTasks = false);
     });
   }
 
@@ -426,7 +427,13 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
               // Scrollable Task List Content - Expanded to fill remaining space
               Expanded(
                 child:
-                    tasks.isEmpty
+                    _isLoadingTasks && currentUserTasks.isEmpty
+                        ? Center(
+                          child: CircularProgressIndicator(
+                            color: scheme.primary,
+                          ),
+                        )
+                        : tasks.isEmpty
                         ? Container(
                           padding: EdgeInsets.all(32),
                           child: Column(
@@ -456,6 +463,15 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                                   .animate()
                                   .fadeIn(duration: 600.ms, delay: 400.ms)
                                   .slideY(begin: 0.3, duration: 500.ms),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Pilih tanggal lain atau tambahkan tugas baru.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: scheme.onSurfaceVariant,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ],
                           ),
                         )
@@ -539,52 +555,38 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
   void _showDeleteConfirmation(Task task) {
     showDialog(
       context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Hapus Tugas')
-              .animate()
-              .fadeIn(duration: 400.ms)
-              .slideY(begin: -0.2, duration: 500.ms),
-          content: Text(
-                'Apakah Anda yakin ingin menghapus tugas "${task.title}"?',
-              )
-              .animate()
-              .fadeIn(duration: 500.ms, delay: 200.ms)
-              .slideY(begin: 0.2, duration: 600.ms),
-          actions: [
-            TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Batal'),
-                )
-                .animate()
-                .fadeIn(duration: 400.ms, delay: 400.ms)
-                .slideX(begin: -0.3, duration: 500.ms),
-            TextButton(
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final scheme = theme.colorScheme;
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: ThemedCard(
+            borderRadius: 24,
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(width: 48, height: 48, decoration: BoxDecoration(color: scheme.error.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.delete_outline_rounded, color: scheme.error)),
+              const SizedBox(height: 16),
+              Text('Hapus tugas?', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: scheme.onSurface)),
+              const SizedBox(height: 8),
+              Text('Tugas "${task.title}" akan dihapus. Tindakan ini tidak dapat dibatalkan.', style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 24),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Batal')),
+                const SizedBox(width: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
                   onPressed: () {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) {
-                        deleteTask(task.id);
-                        _refreshData();
-                        Navigator.of(context).pop();
-                        NotificationHelper.showSuccess(
-                          context: context,
-                          message: 'Tugas "${task.title}" berhasil dihapus.',
-                        );
-                      }
-                    });
+                    deleteTask(task.id);
+                    _refreshData();
+                    Navigator.pop(dialogContext);
+                    NotificationHelper.showSuccess(context: context, message: 'Tugas "${task.title}" berhasil dihapus.');
                   },
-                  child: Text(
-                    'Hapus',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                )
-                .animate()
-                .fadeIn(duration: 400.ms, delay: 500.ms)
-                .slideX(begin: 0.3, duration: 500.ms)
-                .shake(delay: 1000.ms, duration: 200.ms),
-          ],
+                  child: const Text('Hapus'),
+                ),
+              ]),
+            ]),
+          ),
         );
       },
     );

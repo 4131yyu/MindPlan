@@ -218,7 +218,7 @@ class _EditTaskPageState extends State<EditTaskPage> {
     final category = await showDialog<String>(
       context: context,
       builder:
-          (dialogContext) => AlertDialog(
+          (dialogContext) => ThemedAlertDialog(
             title: const Text('Kategori baru'),
             content: TextField(
               controller: controller,
@@ -340,18 +340,14 @@ class _EditTaskPageState extends State<EditTaskPage> {
     final preferences = await SharedPreferences.getInstance();
     final remindersEnabled =
         preferences.getBool(taskRemindersEnabledPreferenceKey) ?? true;
-    final reminderMinutes = task.effectiveReminderMinutesBefore;
-    if (!remindersEnabled || task.isDone || reminderMinutes == null) {
-      await ReminderService.instance.cancelTaskReminder(
-        task.reminderNotificationId,
-      );
-      return;
-    }
     await ReminderService.instance.scheduleTaskReminder(
-      id: task.reminderNotificationId,
+      taskId: task.id,
       title: task.title,
       deadline: task.deadline,
-      reminderOffsetMinutes: reminderMinutes,
+      reminderOffsetMinutes: task.effectiveReminderMinutesBefore,
+      enabled: remindersEnabled,
+      isCompleted: task.isDone,
+      requestPermission: true,
     );
   }
 
@@ -371,6 +367,7 @@ class _EditTaskPageState extends State<EditTaskPage> {
       child: ThemedScaffoldBackground(
       child: Scaffold(
       backgroundColor: Colors.transparent,
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         title: const Text('Edit Tugas'),
         centerTitle: true,

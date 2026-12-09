@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'task_model.dart';
 import 'user_session.dart';
+import 'reminder_service.dart';
 
 const _tasksStorageKey = 'mindplan.tasks.v1';
 const maxTaskImageBase64Bytes = 700 * 1024;
@@ -389,6 +390,7 @@ bool deleteTask(String id) {
   // Image attachments are embedded as Base64 in the task record, so removing
   // the record and persisting the task list also removes its image data.
   final uid = globalTasks[index].userId;
+  unawaited(ReminderService.instance.cancelTaskReminder(id));
   globalTasks.removeAt(index);
   _persistTasks();
   _notifyTaskDataChanged();

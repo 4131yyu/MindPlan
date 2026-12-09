@@ -122,18 +122,13 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       final preferences = await SharedPreferences.getInstance();
       final enabled =
           preferences.getBool(taskRemindersEnabledPreferenceKey) ?? true;
-      final minutesBefore = task.effectiveReminderMinutesBefore;
-      if (!enabled || task.isDone || minutesBefore == null) {
-        await ReminderService.instance.cancelTaskReminder(
-          task.reminderNotificationId,
-        );
-        return;
-      }
       await ReminderService.instance.scheduleTaskReminder(
-        id: task.reminderNotificationId,
+        taskId: task.id,
         title: task.title,
         deadline: task.deadline,
-        reminderOffsetMinutes: minutesBefore,
+        reminderOffsetMinutes: task.effectiveReminderMinutesBefore,
+        enabled: enabled,
+        isCompleted: task.isDone,
       );
     } catch (error) {
       debugPrint('Gagal menyinkronkan pengingat tugas: $error');
@@ -143,48 +138,47 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   void _deleteTask() {
     showDialog(
       context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: const Text('Konfirmasi Hapus'),
-            content: Text(
-              'Apakah Anda yakin ingin menghapus tugas "${currentTask.title}"?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  Navigator.pop(dialogContext); // Close dialog
-                  deleteTask(currentTask.id);
-                  widget.onTaskUpdated?.call();
-                  try {
-                    await ReminderService.instance.cancelTaskReminder(
-                      currentTask.reminderNotificationId,
-                    );
-                  } catch (error) {
-                    debugPrint('Gagal membatalkan pengingat tugas: $error');
-                  }
-                  if (!mounted) return;
-                  NotificationHelper.showSuccess(
-                    context: context,
-                    message: 'Tugas "${currentTask.title}" berhasil dihapus',
-                  );
-                  Navigator.pop(context, true); // Go back with result
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.error,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final scheme = theme.colorScheme;
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: ThemedCard(
+            borderRadius: 24,
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(width: 48, height: 48, decoration: BoxDecoration(color: scheme.error.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.delete_outline_rounded, color: scheme.error)),
+              const SizedBox(height: 16),
+              Text('Hapus tugas?', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: scheme.onSurface)),
+              const SizedBox(height: 8),
+              Text('Tugas "${currentTask.title}" akan dihapus. Tindakan ini tidak dapat dibatalkan.', style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 24),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Batal')),
+                const SizedBox(width: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
+                  onPressed: () async {
+                    Navigator.pop(dialogContext);
+                    deleteTask(currentTask.id);
+                    widget.onTaskUpdated?.call();
+                    try {
+                      await ReminderService.instance.cancelTaskReminder(currentTask.id);
+                    } catch (error) {
+                      debugPrint('Gagal membatalkan pengingat tugas: $error');
+                    }
+                    if (!mounted) return;
+                    NotificationHelper.showSuccess(context: context, message: 'Tugas "${currentTask.title}" berhasil dihapus');
+                    Navigator.pop(context, true);
+                  },
+                  child: const Text('Hapus'),
                 ),
-                child: Text(
-                  'Hapus',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onError,
-                  ),
-                ),
-              ),
-            ],
+              ]),
+            ]),
           ),
+        );
+      },
     );
   }
 
@@ -281,6 +275,8 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               children: [
                 Text(
                   currentTask.title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                     decoration:
@@ -499,26 +495,35 @@ class _DetailPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final foreground = color ?? scheme.onSurfaceVariant;
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-      decoration: BoxDecoration(
-        color: foreground.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(12),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width - 64,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: foreground),
-          SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: foreground,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          color: foreground.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: foreground),
+            SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: foreground,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -547,11 +552,15 @@ class _DetailSectionCard extends StatelessWidget {
               children: [
                 Icon(icon, size: 19, color: scheme.primary),
                 SizedBox(width: 8),
-                Text(
-                  title,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),
