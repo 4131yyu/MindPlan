@@ -113,12 +113,15 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
   Widget _buildSfCalendar() {
     final scheme = Theme.of(context).colorScheme;
     return ThemedCard(
-          margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          margin: const EdgeInsets.symmetric(horizontal: 16),
           padding: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: SfCalendar(
+            child: Localizations.override(
+              context: context,
+              locale: const Locale('id', 'ID'),
+              child: SfCalendar(
               view: CalendarView.month,
               controller: _calendarController,
               dataSource: _getCalendarDataSource(),
@@ -350,6 +353,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                       duration: 200.ms,
                     );
               },
+              ),
             ),
           ),
         )
@@ -365,12 +369,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
     final scheme = Theme.of(context).colorScheme;
 
     return ThemedCard(
-          margin: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            top: 8,
-            bottom: 16,
-          ),
+          margin: const EdgeInsets.only(left: 16, right: 16, bottom: 104),
           padding: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -434,49 +433,66 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                           ),
                         )
                         : tasks.isEmpty
-                        ? Container(
-                          padding: EdgeInsets.all(32),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                    Icons.event_note,
-                                    size: 48,
-                                    color: scheme.outlineVariant,
-                                  )
-                                  .animate()
-                                  .fadeIn(duration: 800.ms)
-                                  .scale(
-                                    begin: const Offset(0.5, 0.5),
-                                    duration: 600.ms,
-                                  )
-                                  .then()
-                                  .shake(duration: 500.ms),
-                              SizedBox(height: 8),
-                              Text(
-                                    'Tidak ada tugas',
-                                    style: TextStyle(
-                                      color: scheme.onSurfaceVariant,
-                                      fontSize: 14,
+                        ? SizedBox.expand(
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 28,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    width: 72,
+                                    height: 72,
+                                    decoration: BoxDecoration(
+                                      color: scheme.primary.withValues(
+                                        alpha: .12,
+                                      ),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.calendar_month_rounded,
+                                      size: 36,
+                                      color: scheme.primary.withValues(
+                                        alpha: .7,
+                                      ),
                                     ),
                                   )
-                                  .animate()
-                                  .fadeIn(duration: 600.ms, delay: 400.ms)
-                                  .slideY(begin: 0.3, duration: 500.ms),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Pilih tanggal lain atau tambahkan tugas baru.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: scheme.onSurfaceVariant,
-                                  fontSize: 12,
-                                ),
+                                      .animate()
+                                      .fadeIn(duration: 500.ms)
+                                      .scale(
+                                        begin: const Offset(.85, .85),
+                                        duration: 500.ms,
+                                      ),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    'Tidak ada tugas',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: scheme.onSurface,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Pilih tanggal lain atau tambahkan tugas baru.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: scheme.onSurfaceVariant,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         )
                         : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(0, 8, 0, 110),
+                          padding: const EdgeInsets.fromLTRB(0, 8, 0, 104),
                           physics: const AlwaysScrollableScrollPhysics(),
                           itemCount: tasks.length,
                           itemBuilder: (context, index) {
@@ -597,7 +613,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
     final stats = getTaskStatistics();
 
     return ThemedCard(
-          margin: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          margin: const EdgeInsets.symmetric(horizontal: 16),
           padding: EdgeInsets.all(16),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -669,8 +685,9 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
           SingleChildScrollView(
                 child: Column(
                   children: [
-                    SizedBox(height: 18),
+                    const SizedBox(height: 14),
                     _buildQuickStats(),
+                    const SizedBox(height: 14),
                     _buildSfCalendar(),
                   ],
                 ),
@@ -678,7 +695,8 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
               .animate()
               .fadeIn(duration: 500.ms)
               .slideY(begin: -0.1, duration: 700.ms),
-          // Scrollable task list section
+          const SizedBox(height: 14),
+          // Task card stays above the bottom navigation capsule.
           Expanded(
             child: _buildTaskList()
                 .animate()

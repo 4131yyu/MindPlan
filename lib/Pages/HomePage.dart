@@ -145,8 +145,8 @@ class _HomePageState extends State<HomePage>
       backgroundColor: Colors.transparent,
       extendBody: true,
       appBar: AppBar(
-        toolbarHeight:
-            48 + 2 * (MediaQuery.of(context).padding.top + 16.0),
+        // AppBar already accounts for the status bar when primary is true.
+        toolbarHeight: 64,
         flexibleSpace: ThemedFloatingSurface(
           padding: EdgeInsets.zero,
           borderRadius: 0,
@@ -228,9 +228,9 @@ class _HomePageState extends State<HomePage>
           ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(78),
+          preferredSize: const Size.fromHeight(68),
           child: ThemedFloatingSurface(
-            margin: const EdgeInsets.fromLTRB(12, 14, 12, 16),
+            margin: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             padding: EdgeInsets.zero,
             borderRadius: 24,
             child: ClipRRect(
@@ -1143,44 +1143,55 @@ class _FilterBarState extends State<_FilterBar>
     const priorities = ['Semua', 'Tinggi', 'Sedang', 'Rendah'];
     final scheme = Theme.of(context).colorScheme;
     final isDark = scheme.brightness == Brightness.dark;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: Row(
         children: [
-          ...priorities.map(
-            (value) => Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(value),
-                selected: widget.priority == value,
-                selectedColor:
-                    isDark
-                        ? scheme.primary.withValues(alpha: .22)
-                        : scheme.primaryContainer,
-                labelStyle: TextStyle(
-                  color:
-                      widget.priority == value
-                          ? (isDark ? scheme.primary : scheme.onPrimaryContainer)
-                          : scheme.onSurfaceVariant,
-                  fontWeight:
-                    widget.priority == value ? FontWeight.w700 : FontWeight.w500,
-                ),
-                shape: const StadiumBorder(side: BorderSide.none),
-                side: BorderSide.none,
-                onSelected: (_) => widget.onPriorityChanged(value),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ...priorities.map(
+                    (value) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(value),
+                        selected: widget.priority == value,
+                        selectedColor:
+                            isDark
+                                ? scheme.primary.withValues(alpha: .22)
+                                : scheme.primaryContainer,
+                        labelStyle: TextStyle(
+                          color:
+                              widget.priority == value
+                                  ? (isDark
+                                      ? scheme.primary
+                                      : scheme.onPrimaryContainer)
+                                  : scheme.onSurfaceVariant,
+                          fontWeight: widget.priority == value
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                        shape: const StadiumBorder(side: BorderSide.none),
+                        side: BorderSide.none,
+                        onSelected: (_) => widget.onPriorityChanged(value),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
+          const SizedBox(width: 8),
           CompositedTransformTarget(
             link: _sortMenuLink,
             child: ActionChip(
               tooltip: 'Urutkan tugas',
               onPressed: _toggleSortMenu,
-              backgroundColor:
-                  isDark
-                      ? scheme.primary.withValues(alpha: .22)
-                      : scheme.primaryContainer,
+              backgroundColor: isDark
+                  ? scheme.primary.withValues(alpha: .22)
+                  : scheme.primaryContainer,
               side: BorderSide.none,
               shape: const StadiumBorder(side: BorderSide.none),
               avatar: Icon(
@@ -1188,15 +1199,17 @@ class _FilterBarState extends State<_FilterBar>
                 size: 18,
                 color: isDark ? scheme.primary : scheme.onPrimaryContainer,
               ),
-              label: Text(switch (widget.sort) {
-                TaskSort.deadline => 'Deadline',
-                TaskSort.priority => 'Prioritas',
-                TaskSort.title => 'Judul',
-              },
-              style: TextStyle(
-                color: isDark ? scheme.primary : scheme.onPrimaryContainer,
-                fontWeight: FontWeight.w700,
-              )),
+              label: Text(
+                switch (widget.sort) {
+                  TaskSort.deadline => 'Deadline',
+                  TaskSort.priority => 'Prioritas',
+                  TaskSort.title => 'Judul',
+                },
+                style: TextStyle(
+                  color: isDark ? scheme.primary : scheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
         ],
