@@ -64,7 +64,7 @@ Mulai dari pengelompokan mata kuliah, prioritas, sub-tasks, kalender, hingga sta
 | **Autentikasi** | Firebase Authentication (Email/Password & Google Sign-In) |
 | **Database Cloud** | Cloud Firestore (*local-first*, sinkronisasi *real-time* per pengguna) |
 | **Notifikasi** | `flutter_local_notifications`, `timezone` |
-| **Media** | `image_picker` |
+| **Media & Utilitas** | `image_picker`, `url_launcher` |
 | **Penyimpanan Lokal** | `shared_preferences` |
 
 ---
@@ -80,8 +80,8 @@ Mulai dari pengelompokan mata kuliah, prioritas, sub-tasks, kalender, hingga sta
 
 ```bash
 # 1. Clone repository
-git clone https://github.com/<username>/mindplan.git
-cd mindplan
+git clone https://github.com/4131yyu/MindPlan.git
+cd MindPlan
 
 # 2. Install dependency
 flutter pub get
@@ -179,8 +179,6 @@ usernames/{username} → { uid, createdAt }  (untuk cek ketersediaan username)
 
 ## 📸 Tampilan Aplikasi
 
-> Tambahkan screenshot aplikasi di sini.
-
 | Beranda | Jadwal | Statistik | Kategori |
 |:---:|:---:|:---:|:---:|
 | ![Beranda](screenshots/home.png) | ![Jadwal](screenshots/calendar.png) | ![Statistik](screenshots/stats.png) | ![Kategori](screenshots/category.png) |
@@ -189,7 +187,19 @@ usernames/{username} → { uid, createdAt }  (untuk cek ketersediaan username)
 
 ## 📦 Download
 
-Unduh APK terbaru di halaman [**Releases**](../../releases).
+Ingin langsung mencoba MindPlan di Android? Cukup 3 langkah:
+
+1. Buka halaman [**Releases**](../../releases) lalu unduh file **`MindPlan-v1.0.1.apk`**.
+2. Buka file APK yang sudah diunduh, lalu izinkan **instalasi dari sumber tidak dikenal** jika diminta (*Pengaturan → Keamanan / Aplikasi → Izinkan dari sumber ini*).
+3. Ketuk **Install**, buka MindPlan, lalu daftar atau masuk dengan Email atau Google.
+
+> 💡 Pesan izin instalasi dari sumber tidak dikenal muncul karena aplikasi dipasang di luar Play Store. Kamu bisa menonaktifkan izin itu lagi setelah instalasi selesai.
+
+---
+
+## 📄 Lisensi
+
+Proyek ini dirilis di bawah [MIT License](LICENSE).
 
 ---
 
@@ -198,6 +208,7 @@ Unduh APK terbaru di halaman [**Releases**](../../releases).
 **Muhammad Abiyyu Salam**
 Mahasiswa S1 Ilmu Komputer, Universitas Bumigora
 
+[![GitHub](https://img.shields.io/badge/GitHub-4131yyu-181717?style=flat&logo=github&logoColor=white)](https://github.com/4131yyu)
 [![Instagram](https://img.shields.io/badge/Instagram-@abiyyusalam__-E4405F?style=flat&logo=instagram&logoColor=white)](https://instagram.com/abiyyusalam_)
 
 ---
