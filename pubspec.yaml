@@ -1,7 +1,7 @@
 name: project_application_uas
 description: "MindPlan - perencana tugas dengan pengingat dan sinkronisasi cloud."
 publish_to: "none"
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
   sdk: ^3.7.0
@@ -24,6 +24,7 @@ dependencies:
   firebase_auth: ^7.0.1
   cloud_firestore: ^7.1.0
   google_sign_in: ^7.2.0
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:

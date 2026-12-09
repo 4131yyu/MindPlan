@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../utility/app_settings.dart';
 import '../utility/task_data.dart';
 import '../utility/task_model.dart';
@@ -21,6 +22,27 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _taskRemindersEnabled = true;
   bool _isUpdatingReminders = false;
   bool _isDeletingAccount = false;
+
+  Future<void> _openDeveloperLink(Uri uri) async {
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        NotificationHelper.showError(
+          context: context,
+          message: 'Tautan tidak dapat dibuka.',
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      NotificationHelper.showError(
+        context: context,
+        message: 'Tautan tidak dapat dibuka.',
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -285,18 +307,143 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 16),
           ThemedCard(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: Image.asset(
-                'assets/icons/play_store_512.png',
-                width: 44,
-                height: 44,
-                fit: BoxFit.contain,
-              ),
-              title: const Text('Tentang MindPlan'),
-              subtitle: const Text(
-                'To-do list untuk mengatur tugas dan progres belajarmu.',
-              ),
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.asset(
+                        'assets/icons/play_store_512.png',
+                        width: 52,
+                        height: 52,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            'MindPlan',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary
+                                  .withValues(alpha: .14),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              child: Text(
+                                'v1.0.1',
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Asisten manajemen tugas dan jadwal harian untuk membantu '
+                  'mencatat, memprioritaskan, dan menyelesaikan target tepat '
+                  'waktu dengan sinkronisasi cloud & pengingat otomatis.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Divider(
+                  height: 1,
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary
+                            .withValues(alpha: .14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.code_rounded,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Dikembangkan oleh \nMuhammad Abiyyu Salam',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'Flutter & Mobile App Developer',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    ActionChip(
+                      avatar: const Icon(Icons.code_rounded, size: 17),
+                      label: const Text('GitHub'),
+                      onPressed: () => _openDeveloperLink(
+                        Uri.parse('https://github.com/4131yyu'),
+                      ),
+                    ),
+                    // ActionChip(
+                    //   avatar: const Icon(Icons.work_outline_rounded, size: 17),
+                    //   label: const Text('LinkedIn / Portofolio'),
+                    //   onPressed: () => _openDeveloperLink(
+                    //     Uri.parse('https://linkedin.com/in/username-kamu'),
+                    //   ),
+                    // ),
+                  ],
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 24),
