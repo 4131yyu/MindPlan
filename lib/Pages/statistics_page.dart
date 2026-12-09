@@ -17,18 +17,41 @@ class StatisticsPage extends StatefulWidget {
 }
 
 class _StatisticsPageState extends State<StatisticsPage> {
+  bool _isLoadingTasks = currentUserTasks.isEmpty;
+
   @override
   void initState() {
     super.initState();
-    refreshCurrentUserTasks().then((_) {
-      if (mounted) setState(() {});
+    taskDataRevision.addListener(_handleTaskDataChanged);
+    refreshCurrentUserTasks().whenComplete(() {
+      if (mounted) setState(() => _isLoadingTasks = false);
     });
+  }
+
+  void _handleTaskDataChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    taskDataRevision.removeListener(_handleTaskDataChanged);
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final stats = _Stats(currentUserTasks);
     final color = Theme.of(context).colorScheme;
+    if (_isLoadingTasks && currentUserTasks.isEmpty) {
+      return ThemedScaffoldBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Center(
+            child: CircularProgressIndicator(color: color.primary),
+          ),
+        ),
+      );
+    }
     return ThemedScaffoldBackground(
       child: Scaffold(
       backgroundColor: Colors.transparent,
@@ -64,7 +87,10 @@ class _StatisticsPageState extends State<StatisticsPage> {
               ),
               if (stats.total == 0) ...[
                 const SizedBox(height: 16),
-                const _EmptyStatisticsState(),
+                const SizedBox(
+                  height: 240,
+                  child: Center(child: _EmptyStatisticsState()),
+                ),
               ],
               const SizedBox(height: 18),
               _Hero(stats: stats),
@@ -160,10 +186,20 @@ class _EmptyStatisticsState extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return ThemedCard(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+      color: scheme.primaryContainer.withValues(alpha: .22),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.insights_outlined, size: 32, color: scheme.primary),
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: .12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.insights_outlined, size: 32, color: scheme.primary),
+          ),
           const SizedBox(height: 10),
           Text(
             'Statistik akan muncul di sini',

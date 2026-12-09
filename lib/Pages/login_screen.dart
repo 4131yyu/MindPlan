@@ -139,6 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        resizeToAvoidBottomInset: true,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -146,6 +147,9 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 24, vertical: 24),
                 child: SingleChildScrollView(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(context).bottom + 32,
+                  ),
                   child: ThemedCard(
                     padding: const EdgeInsets.all(20),
                     child: Form(
@@ -439,7 +443,7 @@ class _LoginScreenState extends State<LoginScreen> {
       context: context,
       builder: (dialogContext) {
         final scheme = Theme.of(dialogContext).colorScheme;
-        return AlertDialog(
+        return ThemedAlertDialog(
           backgroundColor: scheme.surfaceContainerLow,
           title: const Text('Atur ulang kata sandi'),
           content: TextField(

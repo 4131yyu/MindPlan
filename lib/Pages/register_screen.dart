@@ -102,6 +102,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        resizeToAvoidBottomInset: true,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -109,6 +110,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 24, vertical: 24),
                 child: SingleChildScrollView(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(context).bottom + 32,
+                  ),
                   child: ThemedCard(
                     padding: const EdgeInsets.all(20),
                     child: Form(

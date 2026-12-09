@@ -14,6 +14,7 @@ import 'utility/user_data.dart';
 import 'utility/user_session.dart';
 import 'utility/reminder_service.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'Pages/email_verification_page.dart';
 import 'utility/app_theme.dart';
 
@@ -28,6 +29,13 @@ Future<void> main() async {
     await Firebase.initializeApp();
   } catch (e) {
     debugPrint('Firebase initialization error: $e');
+  }
+  try {
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: true,
+    );
+  } catch (e) {
+    debugPrint('Firestore persistence configuration skipped: $e');
   }
 
   await initializeDateFormatting('id_ID', null);
