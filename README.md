@@ -4,11 +4,14 @@
 
 ### Atur tugas kuliah, kejar deadline, selesaikan dengan tenang.
 
+![Versi](https://img.shields.io/badge/Versi-v1.1.0-6C63FF?style=for-the-badge)
 ![Flutter](https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
 ![Firestore](https://img.shields.io/badge/Cloud%20Firestore-FF6F00?style=for-the-badge&logo=firebase&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+
+[⬇️ Unduh Rilis Terbaru](../../releases) · [🚀 Panduan Developer](#-panduan-pengembangan--build-untuk-developer)
 
 </div>
 
@@ -16,28 +19,42 @@
 
 ## 📖 Tentang MindPlan
 
-**MindPlan** adalah aplikasi manajemen tugas (*to-do list*) dan perencana perkuliahan berbasis mobile. MindPlan membantu mahasiswa **mencatat, memprioritaskan, dan menyelesaikan tugas kuliah beserta deadline-nya** secara terstruktur, semua dalam satu aplikasi yang cepat, rapi, dan aman.
+**MindPlan** adalah aplikasi pengelola tugas kuliah berbasis **Flutter** dan **Firebase**. MindPlan membantu mahasiswa **mencatat, memprioritaskan, dan menyelesaikan tugas beserta tenggat waktunya** secara terstruktur, lengkap dengan pengingat deadline, sinkronisasi cloud, dan statistik progres.
 
 > 💡 Tidak ada lagi tugas yang terlewat. Catat, jadwalkan, ingatkan, selesai.
+
+**Versi terbaru: `v1.1.0`**
 
 ---
 
 ## ✨ Fitur Utama
 
+### 📝 Manajemen Tugas Lengkap
+Tambah, edit, dan hapus tugas, lengkap dengan halaman **detail tugas** yang mendukung **tautan/link aktif** (langsung bisa dibuka dari aplikasi), **filter status**, dan **tenggat waktu**.
+
+### 🔔 Pengingat Deadline Presisi
+- Notifikasi lokal terjadwal dengan mode `exactAllowWhileIdle`, sehingga pengingat tetap tepat waktu meski perangkat dalam kondisi idle.
+- **Pemulihan otomatis** jadwal pengingat setelah perangkat di-restart.
+- **Panduan izin** notifikasi dan pengecualian *Battery Optimization* agar pengingat tidak dimatikan sistem.
+
+### ☁️ Autentikasi & Sinkronisasi Cloud
+- Login dengan **Email/Password** atau **Google Sign-In**.
+- Sinkronisasi data **real-time** melalui **Cloud Firestore**, dengan arsitektur *local-first* agar perubahan langsung tampil tanpa menunggu koneksi.
+
+### 🎨 Kustomisasi Antarmuka & Statistik
+- Tema **Light / Dark**, pilihan **warna aksen**, dan **gaya UI**.
+- **Statistik** ringkasan progres penyelesaian tugas.
+
+### Fitur Pendukung
+
 | | Fitur | Deskripsi |
 |---|---|---|
-| ☁️ | **Sinkronisasi Cloud** | Data tugas dan kategori tersimpan di Cloud Firestore, tersinkron di berbagai perangkat. |
-| 🔐 | **Login Aman** | Masuk dengan Email/Password atau Google Sign-In. |
-| ⚡ | **Respons Instan** | Arsitektur *local-first*: perubahan langsung tampil, lalu disinkronkan otomatis ke cloud. |
 | 📚 | **Mata Kuliah / Kategori** | Kelompokkan tugas per mata kuliah agar mudah dicari. |
 | 🎯 | **Prioritas** | Tentukan tingkat prioritas supaya tahu mana yang harus dikerjakan lebih dulu. |
 | ✅ | **Sub-Tasks** | Pecah tugas besar menjadi *checklist* bertahap. |
-| 🔍 | **Pencarian & Filter Cepat** | Temukan tugas berdasarkan judul, deskripsi, atau mata kuliah, lalu saring sesuai kebutuhan. |
+| 🔍 | **Pencarian & Filter Cepat** | Temukan tugas berdasarkan judul, deskripsi, atau mata kuliah. |
 | 🗓️ | **Tampilan Kalender** | Lihat jadwal dan deadline dalam satu pandangan. |
-| 📊 | **Statistik Progres** | Pantau perkembangan penyelesaian tugasmu. |
-| 🔔 | **Pengingat Deadline** | Notifikasi terjadwal supaya tidak kelewatan. |
 | 📷 | **Lampiran Foto Catatan** | Tambahkan foto dengan kompresi otomatis agar hemat penyimpanan. |
-| 🌙 | **Dark Mode** | Nyaman dipakai siang maupun malam. |
 | 👆 | **Gestur Swipe** | Kelola kartu tugas dengan geser yang interaktif. |
 | 📱 | **Layout Responsif** | Tampilan menyesuaikan layar ponsel maupun tablet. |
 
@@ -56,27 +73,60 @@ Mulai dari pengelompokan mata kuliah, prioritas, sub-tasks, kalender, hingga sta
 
 ---
 
-## 🛠️ Teknologi yang Digunakan
+## 📸 Tampilan Aplikasi
 
-| Kategori | Teknologi |
-|---|---|
-| **Framework & Bahasa** | Flutter & Dart |
-| **Autentikasi** | Firebase Authentication (Email/Password & Google Sign-In) |
-| **Database Cloud** | Cloud Firestore (*local-first*, sinkronisasi *real-time* per pengguna) |
-| **Notifikasi** | `flutter_local_notifications`, `timezone` |
-| **Media & Utilitas** | `image_picker`, `url_launcher` |
-| **Penyimpanan Lokal** | `shared_preferences` |
+| Beranda | Jadwal | Statistik | Kategori |
+|:---:|:---:|:---:|:---:|
+| ![Beranda](screenshots/home.png) | ![Jadwal](screenshots/calendar.png) | ![Statistik](screenshots/stats.png) | ![Kategori](screenshots/category.png) |
 
 ---
 
-## 🚀 Menjalankan Aplikasi
+## 📦 Panduan Instalasi (Untuk Pengguna)
+
+### 1. Unduh APK dari GitHub Releases
+
+1. Buka halaman [**Releases**](../../releases) dan pilih rilis **v1.1.0**.
+2. Di bagian **Assets**, unduh salah satu file APK sesuai perangkatmu:
+
+| File | Untuk perangkat |
+|---|---|
+| **`MindPlan-v1.1.0-arm64.apk`** | Mayoritas HP Android modern (64-bit). **Pilih ini jika ragu.** |
+| **`MindPlan-v1.1.0-arm32.apk`** | HP Android lama (32-bit). |
+
+> 💡 Hampir semua HP Android keluaran beberapa tahun terakhir memakai arsitektur 64-bit. Jika file `arm64` gagal terpasang, coba versi `arm32`.
+
+### 2. Izinkan Instalasi dari Sumber Tidak Dikenal
+
+Buka file APK yang sudah diunduh. Jika diminta, aktifkan **Izinkan dari sumber ini** (*Pengaturan → Keamanan / Aplikasi*). Izin ini muncul karena aplikasi dipasang di luar Play Store dan bisa dinonaktifkan lagi setelah instalasi selesai.
+
+### 3. Izin yang Perlu Diaktifkan Saat Pertama Kali Membuka Aplikasi
+
+Agar pengingat deadline berjalan optimal, aktifkan:
+
+- 🔔 **Izin notifikasi**, supaya pengingat bisa tampil.
+- 🔋 **Pengecualian Battery Optimization** (pilih *Tidak dibatasi* / *Unrestricted* untuk MindPlan), supaya sistem tidak menghentikan pengingat di latar belakang. Aplikasi menyediakan panduannya.
+- ⏰ Izin tambahan seperti **alarm dan pengingat** jika diminta oleh sistem Android perangkatmu.
+
+Setelah itu, daftar atau masuk dengan Email atau Google, lalu mulai catat tugasmu.
+
+---
+
+## 🚀 Panduan Pengembangan & Build (Untuk Developer)
+
+### Informasi Penting
+
+| Item | Nilai |
+|---|---|
+| **`applicationId`** | `com.mindplan.app` |
+| **Konfigurasi Firebase** | Butuh `android/app/google-services.json` (tidak disertakan di repo) |
+| **Platform target** | Android |
 
 ### Prasyarat
 - [Flutter SDK](https://docs.flutter.dev/get-started/install)
 - Android Studio / VS Code
 - Project Firebase milik sendiri (Authentication & Cloud Firestore aktif)
 
-### Langkah-langkah
+### Menjalankan Aplikasi
 
 ```bash
 # 1. Clone repository
@@ -89,6 +139,22 @@ flutter pub get
 # 3. Jalankan aplikasi
 flutter run
 ```
+
+### Build Release (APK per Arsitektur)
+
+```bash
+flutter build apk --release --split-per-abi
+```
+
+Hasil build ada di `build/app/outputs/flutter-apk/`:
+
+| File hasil build | Untuk rilis |
+|---|---|
+| `app-arm64-v8a-release.apk` | Ganti nama menjadi `MindPlan-v1.1.0-arm64.apk` |
+| `app-armeabi-v7a-release.apk` | Ganti nama menjadi `MindPlan-v1.1.0-arm32.apk` |
+| `app-x86_64-release.apk` | Untuk emulator, tidak perlu dirilis |
+
+Unggah kedua file APK ke halaman **Releases** sebagai asset.
 
 ### 🔥 Konfigurasi Firebase (wajib untuk yang clone repo)
 
@@ -165,6 +231,19 @@ service cloud.firestore {
 
 ---
 
+## 🛠️ Teknologi yang Digunakan
+
+| Kategori | Teknologi |
+|---|---|
+| **Framework & Bahasa** | Flutter & Dart |
+| **Autentikasi** | Firebase Authentication (Email/Password & Google Sign-In) |
+| **Database Cloud** | Cloud Firestore (*local-first*, sinkronisasi *real-time* per pengguna) |
+| **Notifikasi** | `flutter_local_notifications`, `timezone` |
+| **Media & Utilitas** | `image_picker`, `url_launcher` |
+| **Penyimpanan Lokal** | `shared_preferences` |
+
+---
+
 ## 🗂️ Struktur Data
 
 ```
@@ -174,26 +253,6 @@ users/{uid}
 
 usernames/{username} → { uid, createdAt }  (untuk cek ketersediaan username)
 ```
-
----
-
-## 📸 Tampilan Aplikasi
-
-| Beranda | Jadwal | Statistik | Kategori |
-|:---:|:---:|:---:|:---:|
-| ![Beranda](screenshots/home.png) | ![Jadwal](screenshots/calendar.png) | ![Statistik](screenshots/stats.png) | ![Kategori](screenshots/category.png) |
-
----
-
-## 📦 Download
-
-Ingin langsung mencoba MindPlan di Android? Cukup 3 langkah:
-
-1. Buka halaman [**Releases**](../../releases) lalu unduh file **`MindPlan-v1.0.1.apk`**.
-2. Buka file APK yang sudah diunduh, lalu izinkan **instalasi dari sumber tidak dikenal** jika diminta (*Pengaturan → Keamanan / Aplikasi → Izinkan dari sumber ini*).
-3. Ketuk **Install**, buka MindPlan, lalu daftar atau masuk dengan Email atau Google.
-
-> 💡 Pesan izin instalasi dari sumber tidak dikenal muncul karena aplikasi dipasang di luar Play Store. Kamu bisa menonaktifkan izin itu lagi setelah instalasi selesai.
 
 ---
 
