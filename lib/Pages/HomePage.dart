@@ -35,6 +35,8 @@ class _HomePageState extends State<HomePage>
   OverlayEntry? _menuOverlayEntry;
   String _searchQuery = '';
   bool _isLoadingTasks = currentUserTasks.isEmpty;
+  bool _taskLoadFailed = false;
+  Timer? _taskLoadTimeout;
   String _priority = 'Semua';
   TaskSort _sort = TaskSort.deadline;
   int _tabIndex = 0;
@@ -70,7 +72,10 @@ class _HomePageState extends State<HomePage>
     });
     _loadHomePreferences();
     taskDataRevision.addListener(_handleTaskDataChanged);
+    if (_isLoadingTasks) _startTaskLoadTimeout();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ReminderService.instance.requestPermissions(context: context));
       _syncCurrentTaskReminders();
     });
   }
@@ -79,9 +84,7 @@ class _HomePageState extends State<HomePage>
     final preferences = await SharedPreferences.getInstance();
     if (!mounted) return;
     final savedStatus = preferences.getInt(_filterStatusKey) ?? 0;
-    final safeStatus = savedStatus
-        .clamp(0, _tabController.length - 1)
-        .toInt();
+    final safeStatus = savedStatus.clamp(0, _tabController.length - 1).toInt();
     final savedPriority = preferences.getString(_filterPriorityKey) ?? 'Semua';
     const validPriorities = {'Semua', 'Tinggi', 'Sedang', 'Rendah'};
     final savedSort = TaskSort.values.where(
@@ -89,7 +92,8 @@ class _HomePageState extends State<HomePage>
     );
     setState(() {
       _tabIndex = safeStatus;
-      _priority = validPriorities.contains(savedPriority) ? savedPriority : 'Semua';
+      _priority =
+          validPriorities.contains(savedPriority) ? savedPriority : 'Semua';
       _sort = savedSort.isEmpty ? TaskSort.deadline : savedSort.first;
       _tabController.index = safeStatus;
     });
@@ -109,24 +113,49 @@ class _HomePageState extends State<HomePage>
 
   Future<void> refresh() async {
     if (currentUserTasks.isEmpty && mounted) {
-      setState(() => _isLoadingTasks = true);
+      setState(() {
+        _isLoadingTasks = true;
+        _taskLoadFailed = false;
+      });
+      _startTaskLoadTimeout();
     }
     try {
-      await refreshCurrentUserTasks();
+      await refreshCurrentUserTasks().timeout(const Duration(seconds: 12));
+    } catch (_) {
+      if (mounted && currentUserTasks.isEmpty) {
+        setState(() => _taskLoadFailed = true);
+      }
     } finally {
+      _taskLoadTimeout?.cancel();
       if (mounted) setState(() => _isLoadingTasks = false);
     }
   }
 
+  void _startTaskLoadTimeout() {
+    _taskLoadTimeout?.cancel();
+    _taskLoadTimeout = Timer(const Duration(seconds: 12), () {
+      if (!mounted || currentUserTasks.isNotEmpty || !_isLoadingTasks) return;
+      setState(() {
+        _isLoadingTasks = false;
+        _taskLoadFailed = true;
+      });
+    });
+  }
+
   void _handleTaskDataChanged() {
     if (!mounted) return;
-    setState(() {});
+    _taskLoadTimeout?.cancel();
+    setState(() {
+      _isLoadingTasks = false;
+      _taskLoadFailed = false;
+    });
     _syncCurrentTaskReminders();
   }
 
   @override
   void dispose() {
     taskDataRevision.removeListener(_handleTaskDataChanged);
+    _taskLoadTimeout?.cancel();
     _menuOverlayEntry?.remove();
     _menuAnimationController.dispose();
     _tabController.dispose();
@@ -142,207 +171,212 @@ class _HomePageState extends State<HomePage>
 
     return ThemedScaffoldBackground(
       child: Scaffold(
-      backgroundColor: Colors.transparent,
-      extendBody: true,
-      appBar: AppBar(
-        // AppBar already accounts for the status bar when primary is true.
-        toolbarHeight: 64,
-        flexibleSpace: ThemedFloatingSurface(
-          padding: EdgeInsets.zero,
-          borderRadius: 0,
-          borderRadiusGeometry: const BorderRadius.vertical(
-            bottom: Radius.circular(24),
+        backgroundColor: Colors.transparent,
+        extendBody: true,
+        appBar: AppBar(
+          // AppBar already accounts for the status bar when primary is true.
+          toolbarHeight: 64,
+          flexibleSpace: ThemedFloatingSurface(
+            padding: EdgeInsets.zero,
+            borderRadius: 0,
+            borderRadiusGeometry: const BorderRadius.vertical(
+              bottom: Radius.circular(24),
+            ),
+            child: const SizedBox.expand(),
           ),
-          child: const SizedBox.expand(),
-        ),
-        title: Row(
-          children: [
-            Container(
-              // padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.asset(
-                  'assets/icons/1024.png',
-                  width: 36,
-                  height: 36,
-                  fit: BoxFit.cover,
+          title: Row(
+            children: [
+              Container(
+                // padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.asset(
+                    'assets/icons/1024.png',
+                    width: 36,
+                    height: 36,
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'MindPlan',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 20,
-                      letterSpacing: 0.5,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'MindPlan',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 20,
+                        letterSpacing: 0.5,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Kelola tugasmu hari ini',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
+                    const SizedBox(height: 2),
+                    Text(
+                      'Kelola tugasmu hari ini',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  ],
+                ),
+              ),
+            ],
+          ),
+          centerTitle: false,
+          backgroundColor: Colors.transparent,
+          foregroundColor: scheme.onSurface,
+          surfaceTintColor: Colors.transparent,
+          actions: [
+            ThemedFloatingSurface(
+              margin: const EdgeInsets.only(right: 12),
+              padding: EdgeInsets.zero,
+              borderRadius: 14,
+              child: IconButton(
+                key: _menuButtonKey,
+                icon: const Icon(Icons.menu),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  foregroundColor: scheme.onSurface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                ],
+                ),
+                onPressed: _showQuickMenu,
+                tooltip: 'Buka menu',
               ),
             ),
           ],
-        ),
-        centerTitle: false,
-        backgroundColor: Colors.transparent,
-        foregroundColor: scheme.onSurface,
-        surfaceTintColor: Colors.transparent,
-        actions: [
-          ThemedFloatingSurface(
-            margin: const EdgeInsets.only(right: 12),
-            padding: EdgeInsets.zero,
-            borderRadius: 14,
-            child: IconButton(
-              key: _menuButtonKey,
-              icon: const Icon(Icons.menu),
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.transparent,
-                foregroundColor: scheme.onSurface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(68),
+            child: ThemedFloatingSurface(
+              margin: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              padding: EdgeInsets.zero,
+              borderRadius: 24,
+              child: ClipRRect(
+                clipBehavior: Clip.hardEdge,
+                borderRadius: BorderRadius.circular(24),
+                child: TabBar(
+                  controller: _tabController,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  dividerColor: Colors.transparent,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  indicator: BoxDecoration(
+                    color:
+                        scheme.brightness == Brightness.dark
+                            ? scheme.primary.withValues(alpha: .22)
+                            : scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  labelColor:
+                      scheme.brightness == Brightness.dark
+                          ? scheme.primary
+                          : scheme.onPrimaryContainer,
+                  unselectedLabelColor: scheme.onSurfaceVariant,
+                  labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+                  tabs: const [
+                    Tab(text: 'Semua'),
+                    Tab(text: 'Belum selesai'),
+                    Tab(text: 'Selesai'),
+                    Tab(text: 'Hari ini'),
+                    Tab(text: 'Terlambat'),
+                  ],
                 ),
-              ),
-              onPressed: _showQuickMenu,
-              tooltip: 'Buka menu',
-            ),
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(68),
-          child: ThemedFloatingSurface(
-            margin: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            padding: EdgeInsets.zero,
-            borderRadius: 24,
-            child: ClipRRect(
-              clipBehavior: Clip.hardEdge,
-              borderRadius: BorderRadius.circular(24),
-              child: TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              dividerColor: Colors.transparent,
-              indicatorSize: TabBarIndicatorSize.tab,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              indicator: BoxDecoration(
-                color:
-                    scheme.brightness == Brightness.dark
-                        ? scheme.primary.withValues(alpha: .22)
-                        : scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              labelColor:
-                  scheme.brightness == Brightness.dark
-                      ? scheme.primary
-                      : scheme.onPrimaryContainer,
-              unselectedLabelColor: scheme.onSurfaceVariant,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w700),
-              tabs: const [
-                Tab(text: 'Semua'),
-                Tab(text: 'Belum selesai'),
-                Tab(text: 'Selesai'),
-                Tab(text: 'Hari ini'),
-                Tab(text: 'Terlambat'),
-              ],
               ),
             ),
           ),
         ),
-      ),
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
-            child: Column(
-              children: [
-                const SizedBox(height: 16),
-                ThemedFloatingSurface(
-                  margin: const EdgeInsets.symmetric(horizontal: 12),
-                  padding: EdgeInsets.zero,
-                  borderRadius: 20,
-                  child: _DashboardHeader(stats: stats),
-                ),
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: ThemedFloatingSurface(
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: Column(
+                children: [
+                  const SizedBox(height: 16),
+                  ThemedFloatingSurface(
+                    margin: const EdgeInsets.symmetric(horizontal: 12),
                     padding: EdgeInsets.zero,
-                    borderRadius: 14,
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: (value) => setState(() => _searchQuery = value),
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        hintText: 'Cari judul, deskripsi, atau mata kuliah',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon:
-                            _searchQuery.isEmpty
-                                ? null
-                                : IconButton(
-                                  tooltip: 'Hapus pencarian',
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() => _searchQuery = '');
-                                  },
-                                  icon: const Icon(Icons.clear),
-                                ),
-                        filled: false,
-                        border: InputBorder.none,
+                    borderRadius: 20,
+                    child: _DashboardHeader(stats: stats),
+                  ),
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ThemedFloatingSurface(
+                      padding: EdgeInsets.zero,
+                      borderRadius: 14,
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged:
+                            (value) => setState(() => _searchQuery = value),
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          hintText: 'Cari judul, deskripsi, atau mata kuliah',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon:
+                              _searchQuery.isEmpty
+                                  ? null
+                                  : IconButton(
+                                    tooltip: 'Hapus pencarian',
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() => _searchQuery = '');
+                                    },
+                                    icon: const Icon(Icons.clear),
+                                  ),
+                          filled: false,
+                          border: InputBorder.none,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                ThemedFloatingSurface(
-                  margin: const EdgeInsets.symmetric(horizontal: 12),
-                  padding: EdgeInsets.zero,
-                  borderRadius: 24,
-                  child: ClipRRect(
-                    clipBehavior: Clip.hardEdge,
-                    borderRadius: BorderRadius.circular(24),
-                    child: _FilterBar(
-                      priority: _priority,
-                      sort: _sort,
-                      onPriorityChanged: _setPriority,
-                      onSortChanged: _setSort,
+                  const SizedBox(height: 16),
+                  ThemedFloatingSurface(
+                    margin: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: EdgeInsets.zero,
+                    borderRadius: 24,
+                    child: ClipRRect(
+                      clipBehavior: Clip.hardEdge,
+                      borderRadius: BorderRadius.circular(24),
+                      child: _FilterBar(
+                        priority: _priority,
+                        sort: _sort,
+                        onPriorityChanged: _setPriority,
+                        onSortChanged: _setSort,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Expanded(child: _buildTaskList()),
-              ],
+                  const SizedBox(height: 16),
+                  Expanded(child: _buildTaskList()),
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
 
   Widget _buildTaskList() {
+    final allTasks = currentUserTasks.where((task) => task.isValid()).toList();
     final tasks = _visibleTasks();
-    if (_isLoadingTasks && currentUserTasks.isEmpty) {
+    if (_isLoadingTasks && allTasks.isEmpty) {
       return Center(
         child: CircularProgressIndicator(
           color: Theme.of(context).colorScheme.primary,
@@ -350,28 +384,16 @@ class _HomePageState extends State<HomePage>
       );
     }
     if (tasks.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(32, 32, 32, 110),
-          children: [
-            const SizedBox(height: 90),
-            Icon(
-              Icons.assignment_outlined,
-              size: 64,
-              color: Theme.of(context).colorScheme.outline,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Tidak ada tugas yang cocok.\nTekan tombol + untuk membuat tugas baru.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
+      if (_taskLoadFailed && allTasks.isEmpty) {
+        return _buildTaskLoadErrorState();
+      }
+      final hasAnyTasks = allTasks.isNotEmpty;
+      return _buildEmptyTasksState(
+        title: hasAnyTasks ? 'Tugas tidak ditemukan' : 'Belum ada tugas',
+        description:
+            hasAnyTasks
+                ? 'Coba ubah filter status, prioritas, atau kata kunci pencarian.'
+                : 'Ketuk tombol + di pojok kanan bawah untuk mulai mencatat tugas pertamamu.',
       );
     }
 
@@ -421,6 +443,115 @@ class _HomePageState extends State<HomePage>
             },
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildEmptyTasksState({
+    required String title,
+    required String description,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: LayoutBuilder(
+        builder:
+            (context, constraints) => ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 110),
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight:
+                        (constraints.maxHeight - 130)
+                            .clamp(0.0, double.infinity)
+                            .toDouble(),
+                  ),
+                  child: Center(
+                    child: ThemedCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 28,
+                      ),
+                      color: scheme.primaryContainer.withValues(alpha: .22),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 72,
+                            height: 72,
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(alpha: .12),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.assignment_outlined,
+                              size: 36,
+                              color: scheme.primary.withValues(alpha: .78),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(
+                              context,
+                            ).textTheme.titleMedium?.copyWith(
+                              color: scheme.onSurface,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            description,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+      ),
+    );
+  }
+
+  Widget _buildTaskLoadErrorState() {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ThemedCard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.cloud_off_outlined, size: 36, color: scheme.primary),
+              const SizedBox(height: 12),
+              Text(
+                'Tugas belum dapat dimuat',
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Periksa koneksi internet, lalu coba muat ulang.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: refresh,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -607,20 +738,14 @@ class _HomePageState extends State<HomePage>
     _menuAnimationController.forward(from: 0);
   }
 
-  Widget _buildQuickMenuSurface(
-    BuildContext context, {
-    required Widget child,
-  }) {
+  Widget _buildQuickMenuSurface(BuildContext context, {required Widget child}) {
     final content = Material(
       color: Colors.transparent,
       elevation: 0,
       child: child,
     );
 
-    final surface = ThemedCard(
-      padding: EdgeInsets.zero,
-      child: content,
-    );
+    final surface = ThemedCard(padding: EdgeInsets.zero, child: content);
 
     return PopupMenuTheme(
       data: const PopupMenuThemeData(color: Colors.transparent),
@@ -675,19 +800,55 @@ class _HomePageState extends State<HomePage>
           child: ThemedCard(
             borderRadius: 24,
             padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(width: 48, height: 48, decoration: BoxDecoration(color: scheme.error.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.logout_rounded, color: scheme.error)),
-              const SizedBox(height: 16),
-              Text('Keluar dari akun?', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: scheme.onSurface)),
-              const SizedBox(height: 8),
-              Text('Kamu perlu masuk kembali untuk mengakses akun MindPlan.', style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-              const SizedBox(height: 24),
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
-                const SizedBox(width: 8),
-                FilledButton(style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError), onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Keluar')),
-              ]),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: scheme.error.withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(Icons.logout_rounded, color: scheme.error),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Keluar dari akun?',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Kamu perlu masuk kembali untuk mengakses akun MindPlan.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: const Text('Batal'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: scheme.error,
+                        foregroundColor: scheme.onError,
+                      ),
+                      onPressed: () => Navigator.pop(dialogContext, true),
+                      child: const Text('Keluar'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -782,12 +943,7 @@ class _HomePageState extends State<HomePage>
   }
 
   Future<void> _syncCurrentTaskReminders() async {
-    final preferences = await SharedPreferences.getInstance();
-    final enabled =
-        preferences.getBool(taskRemindersEnabledPreferenceKey) ?? true;
-    for (final task in currentUserTasks) {
-      await _syncTaskReminder(task, enabled: enabled);
-    }
+    await ReminderService.instance.rescheduleTasks(currentUserTasks);
   }
 
   Future<void> _syncTaskReminder(Task task, {bool? enabled}) async {
@@ -800,6 +956,7 @@ class _HomePageState extends State<HomePage>
         taskId: task.id,
         title: task.title,
         deadline: task.deadline,
+        reminderAt: task.reminderAt,
         reminderOffsetMinutes: task.effectiveReminderMinutesBefore,
         enabled: remindersEnabled,
         isCompleted: task.isDone,
@@ -829,9 +986,13 @@ class _DashboardHeaderState extends State<_DashboardHeader> {
     final userId = user?.uid;
     if (userId != _streamUserId) {
       _streamUserId = userId;
-      _profileStream = userId == null
-          ? null
-          : FirebaseFirestore.instance.collection('users').doc(userId).snapshots();
+      _profileStream =
+          userId == null
+              ? null
+              : FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(userId)
+                  .snapshots();
     }
     final fallback = _fallbackUsername(user);
     final stream = _profileStream;
@@ -839,9 +1000,12 @@ class _DashboardHeaderState extends State<_DashboardHeader> {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: stream,
       builder: (context, snapshot) {
-        final storedUsername = snapshot.data?.data()?['username']
-            ?.toString()
-            .trim();
+        if (snapshot.hasError) {
+          debugPrint('Stream profil berhenti: ${snapshot.error}');
+          return _buildContent(context, fallback);
+        }
+        final storedUsername =
+            snapshot.data?.data()?['username']?.toString().trim();
         final displayUsername =
             storedUsername != null && storedUsername.isNotEmpty
                 ? storedUsername
@@ -871,9 +1035,9 @@ class _DashboardHeaderState extends State<_DashboardHeader> {
             'Halo, $displayUsername',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 2),
           Text(
@@ -1046,48 +1210,50 @@ class _FilterBarState extends State<_FilterBar>
                 color: Colors.transparent,
                 child: AnimatedBuilder(
                   animation: _sortMenuController,
-                  builder: (context, child) => Opacity(
-                    opacity: _sortMenuController.value,
-                    child: Transform.translate(
-                      offset: Offset(
-                        0,
-                        -10 * (1 - _sortMenuController.value),
+                  builder:
+                      (context, child) => Opacity(
+                        opacity: _sortMenuController.value,
+                        child: Transform.translate(
+                          offset: Offset(
+                            0,
+                            -10 * (1 - _sortMenuController.value),
+                          ),
+                          child: Transform.scale(
+                            scale: .96 + .04 * _sortMenuController.value,
+                            alignment: Alignment.topRight,
+                            child: child,
+                          ),
+                        ),
                       ),
-                      child: Transform.scale(
-                        scale: .96 + .04 * _sortMenuController.value,
-                        alignment: Alignment.topRight,
-                        child: child,
+                  child: _SortMenuSurface(
+                    child: SizedBox(
+                      width:
+                          (MediaQuery.sizeOf(overlayContext).width - 32)
+                              .clamp(0.0, 224.0)
+                              .toDouble(),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildSortOption(
+                            overlayContext,
+                            TaskSort.deadline,
+                            'Urutkan deadline',
+                          ),
+                          _buildSortOption(
+                            overlayContext,
+                            TaskSort.priority,
+                            'Urutkan prioritas',
+                          ),
+                          _buildSortOption(
+                            overlayContext,
+                            TaskSort.title,
+                            'Urutkan judul',
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  child: _SortMenuSurface(
-                      child: SizedBox(
-                        width: (MediaQuery.sizeOf(overlayContext).width - 32)
-                            .clamp(0.0, 224.0)
-                            .toDouble(),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _buildSortOption(
-                              overlayContext,
-                              TaskSort.deadline,
-                              'Urutkan deadline',
-                            ),
-                            _buildSortOption(
-                              overlayContext,
-                              TaskSort.priority,
-                              'Urutkan prioritas',
-                            ),
-                            _buildSortOption(
-                              overlayContext,
-                              TaskSort.title,
-                              'Urutkan judul',
-                            ),
-                          ],
-                        ),
-                      ),
-                  ),
-                  ),
+                ),
               ),
             ),
           ],
@@ -1098,11 +1264,7 @@ class _FilterBarState extends State<_FilterBar>
     _sortMenuController.forward(from: 0);
   }
 
-  Widget _buildSortOption(
-    BuildContext context,
-    TaskSort value,
-    String label,
-  ) {
+  Widget _buildSortOption(BuildContext context, TaskSort value, String label) {
     final scheme = Theme.of(context).colorScheme;
     final selected = widget.sort == value;
     return InkWell(
@@ -1123,7 +1285,8 @@ class _FilterBarState extends State<_FilterBar>
                 ),
               ),
             ),
-            if (selected) Icon(Icons.check_rounded, color: scheme.primary, size: 20),
+            if (selected)
+              Icon(Icons.check_rounded, color: scheme.primary, size: 20),
           ],
         ),
       ),
@@ -1143,76 +1306,136 @@ class _FilterBarState extends State<_FilterBar>
     const priorities = ['Semua', 'Tinggi', 'Sedang', 'Rendah'];
     final scheme = Theme.of(context).colorScheme;
     final isDark = scheme.brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  ...priorities.map(
-                    (value) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(value),
-                        selected: widget.priority == value,
-                        selectedColor:
-                            isDark
-                                ? scheme.primary.withValues(alpha: .22)
-                                : scheme.primaryContainer,
-                        labelStyle: TextStyle(
-                          color:
-                              widget.priority == value
-                                  ? (isDark
-                                      ? scheme.primary
-                                      : scheme.onPrimaryContainer)
-                                  : scheme.onSurfaceVariant,
-                          fontWeight: widget.priority == value
-                              ? FontWeight.w700
-                              : FontWeight.w500,
+    final activePillColor =
+        isDark
+            ? scheme.primary.withValues(alpha: .22)
+            : scheme.primaryContainer;
+    final activeTextColor = isDark ? scheme.primary : scheme.onPrimaryContainer;
+
+    return SizedBox(
+      height: 48,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback:
+                    (bounds) => const LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      stops: [0.0, 0.85, 1.0],
+                      colors: [Colors.white, Colors.white, Colors.transparent],
+                    ).createShader(bounds),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [
+                      for (final value in priorities)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: _PriorityFilterPill(
+                            label: value,
+                            selected: widget.priority == value,
+                            activeColor: activePillColor,
+                            activeTextColor: activeTextColor,
+                            inactiveTextColor: scheme.onSurfaceVariant,
+                            onPressed: () => widget.onPriorityChanged(value),
+                          ),
                         ),
-                        shape: const StadiumBorder(side: BorderSide.none),
-                        side: BorderSide.none,
-                        onSelected: (_) => widget.onPriorityChanged(value),
-                      ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          CompositedTransformTarget(
-            link: _sortMenuLink,
-            child: ActionChip(
-              tooltip: 'Urutkan tugas',
-              onPressed: _toggleSortMenu,
-              backgroundColor: isDark
-                  ? scheme.primary.withValues(alpha: .22)
-                  : scheme.primaryContainer,
-              side: BorderSide.none,
-              shape: const StadiumBorder(side: BorderSide.none),
-              avatar: Icon(
-                Icons.sort,
-                size: 18,
-                color: isDark ? scheme.primary : scheme.onPrimaryContainer,
-              ),
-              label: Text(
-                switch (widget.sort) {
-                  TaskSort.deadline => 'Deadline',
-                  TaskSort.priority => 'Prioritas',
-                  TaskSort.title => 'Judul',
-                },
-                style: TextStyle(
-                  color: isDark ? scheme.primary : scheme.onPrimaryContainer,
-                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
+            const SizedBox(width: 8),
+            CompositedTransformTarget(
+              link: _sortMenuLink,
+              child: Material(
+                color: activePillColor,
+                shape: const StadiumBorder(),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: _toggleSortMenu,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.sort, size: 18, color: activeTextColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          switch (widget.sort) {
+                            TaskSort.deadline => 'Deadline',
+                            TaskSort.priority => 'Prioritas',
+                            TaskSort.title => 'Judul',
+                          },
+                          style: TextStyle(
+                            color: activeTextColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PriorityFilterPill extends StatelessWidget {
+  const _PriorityFilterPill({
+    required this.label,
+    required this.selected,
+    required this.activeColor,
+    required this.activeTextColor,
+    required this.inactiveTextColor,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool selected;
+  final Color activeColor;
+  final Color activeTextColor;
+  final Color inactiveTextColor;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onPressed,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: ShapeDecoration(
+            color: selected ? activeColor : Colors.transparent,
+            shape: StadiumBorder(),
           ),
-        ],
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              color: selected ? activeTextColor : inactiveTextColor,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 13,
+            ),
+          ),
+        ),
       ),
     );
   }

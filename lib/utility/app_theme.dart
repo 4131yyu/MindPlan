@@ -33,15 +33,15 @@ class AppTheme {
   }
 
   static Future<void> setColorPalette(AppColorPalette value) async {
-    colorPalette.value = value;
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_paletteKey, value.name);
+    colorPalette.value = value;
   }
 
   static Future<void> setUiStyle(AppUiStyle value) async {
-    uiStyle.value = value;
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_uiStyleKey, value.name);
+    uiStyle.value = value;
   }
 
   static ThemeData themeData(Brightness brightness) {

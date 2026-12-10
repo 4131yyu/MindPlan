@@ -43,14 +43,15 @@ Future<void> main() async {
   await initializeCategoryStorage();
   await initializeUserStorage();
   await UserSession.instance.restore();
+  await ReminderService.instance.init();
   await bindCurrentUserTaskSync();
+  await ReminderService.instance.rescheduleTasks(currentUserTasks);
   await bindCurrentUserCategorySync();
   await AppSettings.initialize();
   await AppTheme.initialize();
-  await ReminderService.instance.init();
-
   runApp(const ProjectApp());
 }
+
 class ProjectApp extends StatelessWidget {
   const ProjectApp({super.key});
 
@@ -63,27 +64,31 @@ class ProjectApp extends StatelessWidget {
       builder: (context, child) {
         return ValueListenableBuilder<ThemeMode>(
           valueListenable: AppSettings.themeMode,
-          builder: (context, mode, _) => ValueListenableBuilder<AppColorPalette>(
-            valueListenable: AppTheme.colorPalette,
-            builder: (context, _, _) => ValueListenableBuilder<AppUiStyle>(
-              valueListenable: AppTheme.uiStyle,
-              builder: (context, _, _) => MaterialApp(
-                home: const SplashScreen(),
-                themeMode: mode,
-                theme: AppTheme.themeData(Brightness.light),
-                darkTheme: AppTheme.themeData(Brightness.dark),
-                debugShowCheckedModeBanner: false,
-                title: 'MindPlan',
-                routes: {
-                  '/home': (context) => const MainPage(),
-                  '/login': (context) => const LoginScreen(),
-                  '/register': (context) => const RegisterScreen(),
-                  '/verify-email': (context) => const EmailVerificationPage(),
-                  '/profile': (context) => const ProfilePage(),
-                },
+          builder:
+              (context, mode, _) => ValueListenableBuilder<AppColorPalette>(
+                valueListenable: AppTheme.colorPalette,
+                builder:
+                    (context, _, _) => ValueListenableBuilder<AppUiStyle>(
+                      valueListenable: AppTheme.uiStyle,
+                      builder:
+                          (context, _, _) => MaterialApp(
+                            home: const SplashScreen(),
+                            themeMode: mode,
+                            theme: AppTheme.themeData(Brightness.light),
+                            darkTheme: AppTheme.themeData(Brightness.dark),
+                            debugShowCheckedModeBanner: false,
+                            title: 'MindPlan',
+                            routes: {
+                              '/home': (context) => const MainPage(),
+                              '/login': (context) => const LoginScreen(),
+                              '/register': (context) => const RegisterScreen(),
+                              '/verify-email':
+                                  (context) => const EmailVerificationPage(),
+                              '/profile': (context) => const ProfilePage(),
+                            },
+                          ),
+                    ),
               ),
-            ),
-          ),
         );
       },
     );

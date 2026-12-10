@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import 'task_model.dart';
 import 'themed_surface.dart';
+import 'linkable_task_text.dart';
 
 class TaskCard extends StatefulWidget {
   final Task? task;
@@ -253,7 +254,7 @@ class _TaskCardState extends State<TaskCard>
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(
+                                    LinkableTaskText(
                                       currentTask.title,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,

@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -11,7 +13,9 @@ import 'category_page.dart';
 import 'settings_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../utility/image_picker_helper.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -44,6 +48,9 @@ class _ProfilePageState extends State<ProfilePage>
 
   // Variabel untuk menyimpan foto profil
   Uint8List? _profileImage;
+  String? _profileImagePath;
+  String? _profileImageBase64;
+  bool _isLoadingProfileImage = true;
 
   // Controllers untuk form edit
   late TextEditingController _nameController;
@@ -67,6 +74,7 @@ class _ProfilePageState extends State<ProfilePage>
     super.initState();
     _initializeAnimations();
     _loadUserData();
+    _loadProfileImage();
     _initializeControllers();
     _initializeFocusNodes();
     _startAnimations();
@@ -148,9 +156,11 @@ class _ProfilePageState extends State<ProfilePage>
             : "${session.currentUsername}@gmail.com";
     final authUser = FirebaseAuth.instance.currentUser;
     _accountEmailVerified = authUser?.emailVerified ?? false;
-    _supportsPasswordProvider = authUser?.providerData.any(
+    _supportsPasswordProvider =
+        authUser?.providerData.any(
           (provider) => provider.providerId == 'password',
-        ) ?? false;
+        ) ??
+        false;
     userLocation =
         session.currentLocation.isNotEmpty ? session.currentLocation : "";
     userProfession = session.profession;
@@ -278,18 +288,24 @@ class _ProfilePageState extends State<ProfilePage>
                       _ProfileMenuItem(
                         icon: Icons.palette_outlined,
                         title: 'Tampilan & Tema',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const SettingsPage()),
-                        ),
+                        onTap:
+                            () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const SettingsPage(),
+                              ),
+                            ),
                       ),
                       _ProfileMenuItem(
                         icon: Icons.category_outlined,
                         title: 'Kategori Tugas',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const CategoryPage()),
-                        ),
+                        onTap:
+                            () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const CategoryPage(),
+                              ),
+                            ),
                       ),
                     ]),
                     const SizedBox(height: 24),
@@ -306,143 +322,134 @@ class _ProfilePageState extends State<ProfilePage>
 
   Widget _buildProfileHeader() {
     final scheme = Theme.of(context).colorScheme;
+    final photoUrl = _highResolutionPhotoUrl(
+      FirebaseAuth.instance.currentUser?.photoURL,
+    );
     return Column(
-        children: [
-          Hero(
-            tag: 'profile_picture',
-            child: GestureDetector(
-              onTap: () => _showProfilePictureOptions(),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: scheme.surfaceContainerHighest,
-                  border: Border.all(
-                    color: scheme.primary,
-                    width: 2.5,
+      children: [
+        Hero(
+          tag: 'profile_picture',
+          child: SizedBox(
+            width: 88,
+            height: 88,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: Material(
+                    color: scheme.surfaceContainerHighest,
+                    shape: CircleBorder(
+                      side: BorderSide(color: scheme.primary, width: 2.5),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _showProfilePicturePreview,
+                      child: _buildAvatarImage(photoUrl, scheme),
+                    ),
                   ),
-                  image:
-                      _profileImage != null
-                          ? DecorationImage(
-                            image: MemoryImage(_profileImage!),
-                            fit: BoxFit.cover,
-                          )
-                          : null,
                 ),
-                child: Stack(
-                  children: [
-                    if (_profileImage == null)
-                      Center(
-                        child: Text(
-                          userName.trim().isEmpty
-                              ? 'U'
-                              : userName.trim().substring(0, 1).toUpperCase(),
-                          style: TextStyle(
-                            color: scheme.primary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 34,
-                          ),
-                        ),
-                      ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: scheme.primaryContainer,
-                          shape: BoxShape.circle,
-                        ),
+                Positioned(
+                  bottom: -1,
+                  right: -1,
+                  child: Material(
+                    color: scheme.primaryContainer,
+                    shape: CircleBorder(
+                      side: BorderSide(color: scheme.surface, width: 2),
+                    ),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _showProfilePictureOptions,
+                      child: Padding(
+                        padding: const EdgeInsets.all(7),
                         child: Icon(
-                          Icons.camera_alt,
+                          Icons.edit_rounded,
                           size: 16,
                           color: scheme.primary,
                         ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
+        ),
+        const SizedBox(height: 12),
 
-          AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 300),
-            style: TextStyle(
-              fontSize: Theme.of(context).textTheme.titleLarge?.fontSize,
-              fontWeight: FontWeight.bold,
-              color: scheme.onSurface,
-            ),
+        AnimatedDefaultTextStyle(
+          duration: const Duration(milliseconds: 300),
+          style: TextStyle(
+            fontSize: Theme.of(context).textTheme.titleLarge?.fontSize,
+            fontWeight: FontWeight.bold,
+            color: scheme.onSurface,
+          ),
+          child: Text(
+            userName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const SizedBox(height: 4),
+        if (userEmail.trim().isNotEmpty)
+          Text(
+            userEmail,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        const SizedBox(height: 10),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             child: Text(
-              userName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 4),
-          if (userEmail.trim().isNotEmpty)
-            Text(
-              userEmail,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          const SizedBox(height: 10),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              child: Text(
-                _accountEmailVerified ? 'Akun terverifikasi' : 'Akun aktif',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
+              _accountEmailVerified ? 'Akun terverifikasi' : 'Akun aktif',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: scheme.primary,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
-          if (userHandle.trim().isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              userHandle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-          if (userProfession.isNotEmpty) ...[
-            SizedBox(height: 6),
-            Text(
-              userProfession,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-            ),
-          ],
-
-          const SizedBox(height: 14),
-          if (userBio.isNotEmpty)
-            Text(
-              userBio,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
-            ),
+        ),
+        if (userHandle.trim().isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            userHandle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
         ],
+        if (userProfession.isNotEmpty) ...[
+          SizedBox(height: 6),
+          Text(
+            userProfession,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+          ),
+        ],
+
+        const SizedBox(height: 14),
+        if (userBio.isNotEmpty)
+          Text(
+            userBio,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+          ),
+      ],
     );
   }
 
@@ -539,7 +546,10 @@ class _ProfilePageState extends State<ProfilePage>
         child: Icon(item.icon, color: scheme.primary, size: 21),
       ),
       title: Text(item.title),
-      trailing: Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        color: scheme.onSurfaceVariant,
+      ),
     );
   }
 
@@ -574,22 +584,22 @@ class _ProfilePageState extends State<ProfilePage>
       height: 58,
       width: double.infinity,
       child: ElevatedButton.icon(
-          onPressed: () => _showLogoutDialog(context),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: scheme.errorContainer,
-            foregroundColor: scheme.onErrorContainer,
-            elevation: 0,
-            side: BorderSide(color: scheme.outlineVariant),
-            padding: EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
+        onPressed: () => _showLogoutDialog(context),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: scheme.errorContainer,
+          foregroundColor: scheme.onErrorContainer,
+          elevation: 0,
+          side: BorderSide(color: scheme.outlineVariant),
+          padding: EdgeInsets.symmetric(vertical: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
-          icon: const Icon(Icons.logout_rounded),
-          label: Text(
-            'Keluar',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
+        ),
+        icon: const Icon(Icons.logout_rounded),
+        label: Text(
+          'Keluar',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
       ),
     );
   }
@@ -600,26 +610,283 @@ class _ProfilePageState extends State<ProfilePage>
   //   FocusScope.of(context).requestFocus(nextFocus);
   // }
 
-  Future<void> _pickProfileImage() async {
+  String? get _activeUid => FirebaseAuth.instance.currentUser?.uid;
+
+  String get _profileImagePreferenceKey =>
+      'profile_image_path_${_activeUid ?? ''}';
+
+  String? _highResolutionPhotoUrl(String? url) {
+    if (url == null || url.trim().isEmpty) return null;
+    return url.replaceFirst(RegExp(r'=s\d+(?:-c)?(?:-[a-z]+)?$'), '=s400-c');
+  }
+
+  Future<void> _loadProfileImage() async {
+    final uid = _activeUid;
+    if (uid == null) {
+      if (mounted) setState(() => _isLoadingProfileImage = false);
+      return;
+    }
     try {
-      final image = await ImagePickerHelper.pickImage(
-        context,
+      final preferences = await SharedPreferences.getInstance();
+      final storedPath = preferences.getString(_profileImagePreferenceKey);
+      if (storedPath != null && await File(storedPath).exists()) {
+        final bytes = await File(storedPath).readAsBytes();
+        if (!mounted) return;
+        setState(() {
+          _profileImagePath = storedPath;
+          _profileImage = bytes;
+          _isLoadingProfileImage = false;
+        });
+        return;
+      }
+
+      final document =
+          await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final photoBase64 = document.data()?['photoBase64'];
+      if (photoBase64 is String && photoBase64.isNotEmpty) {
+        final bytes = base64Decode(photoBase64);
+        if (!mounted) return;
+        setState(() {
+          _profileImageBase64 = photoBase64;
+          _profileImage = bytes;
+          _isLoadingProfileImage = false;
+        });
+        return;
+      }
+    } catch (error) {
+      debugPrint('Gagal memuat foto profil kustom: $error');
+    }
+    if (mounted) setState(() => _isLoadingProfileImage = false);
+  }
+
+  Widget _buildAvatarImage(String? photoUrl, ColorScheme scheme) {
+    final image =
+        _profileImage != null
+            ? Image.memory(
+              _profileImage!,
+              fit: BoxFit.cover,
+              width: 88,
+              height: 88,
+            )
+            : photoUrl != null
+            ? Image.network(
+              photoUrl,
+              fit: BoxFit.cover,
+              width: 88,
+              height: 88,
+              errorBuilder: (_, _, _) => _buildDefaultAvatar(scheme),
+            )
+            : _buildDefaultAvatar(scheme);
+    if (_isLoadingProfileImage && _profileImage == null) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          image,
+          Center(
+            child: CircularProgressIndicator(
+              color: scheme.primary,
+              strokeWidth: 2,
+            ),
+          ),
+        ],
+      );
+    }
+    return image;
+  }
+
+  Widget _buildDefaultAvatar(ColorScheme scheme) => Center(
+    child: Text(
+      userName.trim().isEmpty
+          ? 'U'
+          : userName.trim().substring(0, 1).toUpperCase(),
+      style: TextStyle(
+        color: scheme.primary,
+        fontWeight: FontWeight.w700,
+        fontSize: 34,
+      ),
+    ),
+  );
+
+  ImageProvider<Object>? get _profileImageProvider {
+    if (_profileImage != null) return MemoryImage(_profileImage!);
+    final url = _highResolutionPhotoUrl(
+      FirebaseAuth.instance.currentUser?.photoURL,
+    );
+    return url == null ? null : NetworkImage(url);
+  }
+
+  void _showProfilePicturePreview() {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black,
+      builder:
+          (_) => _ProfilePhotoPreview(
+            imageProvider: _profileImageProvider,
+            fallback: _buildDefaultAvatar(Theme.of(context).colorScheme),
+          ),
+    );
+  }
+
+  Future<void> _showProfilePictureOptions() async {
+    final scheme = Theme.of(context).colorScheme;
+    final hasCustomPhoto =
+        _profileImagePath != null || _profileImageBase64 != null;
+    final action = await showModalBottomSheet<_ProfilePhotoAction>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder:
+          (sheetContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: ThemedCard(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ListTile(
+                      leading: Icon(
+                        Icons.photo_camera_outlined,
+                        color: scheme.primary,
+                      ),
+                      title: const Text('Ambil Foto (Kamera)'),
+                      onTap:
+                          () => Navigator.pop(
+                            sheetContext,
+                            _ProfilePhotoAction.camera,
+                          ),
+                    ),
+                    ListTile(
+                      leading: Icon(
+                        Icons.photo_library_outlined,
+                        color: scheme.primary,
+                      ),
+                      title: const Text('Pilih dari Galeri'),
+                      onTap:
+                          () => Navigator.pop(
+                            sheetContext,
+                            _ProfilePhotoAction.gallery,
+                          ),
+                    ),
+                    if (hasCustomPhoto &&
+                        FirebaseAuth.instance.currentUser?.photoURL != null)
+                      ListTile(
+                        leading: Icon(
+                          Icons.account_circle_outlined,
+                          color: scheme.primary,
+                        ),
+                        title: const Text('Gunakan Foto Akun Google'),
+                        onTap:
+                            () => Navigator.pop(
+                              sheetContext,
+                              _ProfilePhotoAction.google,
+                            ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+    );
+    if (!mounted) return;
+    switch (action) {
+      case _ProfilePhotoAction.camera:
+        await _pickAndSaveProfileImage(ImageSource.camera);
+        return;
+      case _ProfilePhotoAction.gallery:
+        await _pickAndSaveProfileImage(ImageSource.gallery);
+        return;
+      case _ProfilePhotoAction.google:
+        await _useGoogleProfilePhoto();
+        return;
+      case null:
+        return;
+    }
+  }
+
+  Future<void> _pickAndSaveProfileImage(ImageSource source) async {
+    final uid = _activeUid;
+    if (uid == null) return;
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
         maxWidth: 512,
-        imageQuality: 75,
+        imageQuality: 55,
       );
-      if (image == null || !mounted) return;
-      final imageBytes = await image.readAsBytes();
+      if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
+      final directory = await getApplicationDocumentsDirectory();
+      final permanentFile = File(
+        '${directory.path}${Platform.pathSeparator}profile_$uid.jpg',
+      );
+      await permanentFile.writeAsBytes(bytes, flush: true);
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(
+        _profileImagePreferenceKey,
+        permanentFile.path,
+      );
       if (!mounted) return;
-      setState(() => _profileImage = imageBytes);
-      NotificationHelper.showSuccess(
-        context: context,
-        message: 'Foto profil berhasil diperbarui.',
-      );
-    } catch (e) {
+      setState(() {
+        _profileImagePath = permanentFile.path;
+        _profileImageBase64 = base64Encode(bytes);
+        _profileImage = bytes;
+      });
+      try {
+        await FirebaseFirestore.instance.collection('users').doc(uid).set({
+          'photoBase64': base64Encode(bytes),
+        }, SetOptions(merge: true));
+        if (!mounted) return;
+        NotificationHelper.showSuccess(
+          context: context,
+          message: 'Foto profil berhasil diperbarui.',
+        );
+      } catch (error) {
+        debugPrint('Backup foto profil ke Firestore gagal: $error');
+        if (!mounted) return;
+        NotificationHelper.showWarning(
+          context: context,
+          message: 'Foto tersimpan di perangkat, tetapi backup cloud gagal.',
+        );
+      }
+    } catch (error) {
+      debugPrint('Gagal menyimpan foto profil: $error');
       if (!mounted) return;
       NotificationHelper.showError(
         context: context,
         message: 'Gagal memperbarui foto profil.',
+      );
+    }
+  }
+
+  Future<void> _useGoogleProfilePhoto() async {
+    final uid = _activeUid;
+    if (uid == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(uid).set({
+        'photoBase64': FieldValue.delete(),
+      }, SetOptions(merge: true));
+      final preferences = await SharedPreferences.getInstance();
+      final path = preferences.getString(_profileImagePreferenceKey);
+      if (path != null) {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      }
+      await preferences.remove(_profileImagePreferenceKey);
+      if (!mounted) return;
+      setState(() {
+        _profileImage = null;
+        _profileImagePath = null;
+        _profileImageBase64 = null;
+      });
+      NotificationHelper.showSuccess(
+        context: context,
+        message: 'Foto akun Google digunakan kembali.',
+      );
+    } catch (error) {
+      debugPrint('Gagal menghapus foto profil kustom: $error');
+      if (!mounted) return;
+      NotificationHelper.showError(
+        context: context,
+        message: 'Foto kustom gagal dihapus.',
       );
     }
   }
@@ -709,7 +976,10 @@ class _ProfilePageState extends State<ProfilePage>
         await FirebaseFirestore.instance
             .collection('users')
             .doc(authUser.uid)
-            .set({'username': newUsername, 'name': newUsername}, SetOptions(merge: true));
+            .set({
+              'username': newUsername,
+              'name': newUsername,
+            }, SetOptions(merge: true));
       }
       if (!mounted) return;
       setState(() {
@@ -761,10 +1031,6 @@ class _ProfilePageState extends State<ProfilePage>
     );
   }
 
-  void _showProfilePictureOptions() {
-    _pickProfileImage();
-  }
-
   void _showLogoutDialog(BuildContext context) {
     showDialog(
       context: context,
@@ -777,19 +1043,58 @@ class _ProfilePageState extends State<ProfilePage>
           child: ThemedCard(
             borderRadius: 24,
             padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(width: 48, height: 48, decoration: BoxDecoration(color: scheme.error.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.logout_rounded, color: scheme.error)),
-              const SizedBox(height: 16),
-              Text('Keluar dari akun?', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: scheme.onSurface)),
-              const SizedBox(height: 8),
-              Text('Kamu perlu masuk kembali untuk mengakses akun MindPlan.', style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-              const SizedBox(height: 24),
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Batal')),
-                const SizedBox(width: 8),
-                FilledButton(style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError), onPressed: () async { Navigator.pop(dialogContext); await _performLogout(); }, child: const Text('Keluar')),
-              ]),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: scheme.error.withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(Icons.logout_rounded, color: scheme.error),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Keluar dari akun?',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Kamu perlu masuk kembali untuk mengakses akun MindPlan.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: const Text('Batal'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: scheme.error,
+                        foregroundColor: scheme.onError,
+                      ),
+                      onPressed: () async {
+                        Navigator.pop(dialogContext);
+                        await _performLogout();
+                      },
+                      child: const Text('Keluar'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -817,4 +1122,91 @@ class _ProfileMenuItem {
   final IconData icon;
   final String title;
   final VoidCallback onTap;
+}
+
+enum _ProfilePhotoAction { camera, gallery, google }
+
+class _ProfilePhotoPreview extends StatefulWidget {
+  const _ProfilePhotoPreview({
+    required this.imageProvider,
+    required this.fallback,
+  });
+
+  final ImageProvider<Object>? imageProvider;
+  final Widget fallback;
+
+  @override
+  State<_ProfilePhotoPreview> createState() => _ProfilePhotoPreviewState();
+}
+
+class _ProfilePhotoPreviewState extends State<_ProfilePhotoPreview> {
+  final TransformationController _transformationController =
+      TransformationController();
+  bool _zoomed = false;
+
+  @override
+  void dispose() {
+    _transformationController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = widget.imageProvider;
+    return Dialog.fullscreen(
+      backgroundColor: Colors.black,
+      child: Stack(
+        children: [
+          Center(
+            child: Hero(
+              tag: 'profile_picture',
+              child: GestureDetector(
+                onDoubleTap: () {
+                  setState(() => _zoomed = !_zoomed);
+                  _transformationController.value =
+                      _zoomed
+                          ? Matrix4.diagonal3Values(2.5, 2.5, 1)
+                          : Matrix4.identity();
+                },
+                child: InteractiveViewer(
+                  transformationController: _transformationController,
+                  minScale: 1,
+                  maxScale: 4,
+                  child:
+                      provider == null
+                          ? SizedBox(
+                            width: 280,
+                            height: 280,
+                            child: widget.fallback,
+                          )
+                          : Image(
+                            image: provider,
+                            fit: BoxFit.contain,
+                            errorBuilder:
+                                (_, _, _) => SizedBox(
+                                  width: 280,
+                                  height: 280,
+                                  child: widget.fallback,
+                                ),
+                          ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 12,
+            right: 16,
+            child: IconButton.filledTonal(
+              onPressed: () => Navigator.pop(context),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: .18),
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

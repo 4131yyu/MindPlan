@@ -270,6 +270,7 @@ Future<void> _deleteTaskFromCloud(String uid, String taskId) async {
 
 void _notifyTaskDataChanged() {
   taskDataRevision.value++;
+  unawaited(ReminderService.instance.rescheduleTasks(currentUserTasks));
 }
 
 Future<void> migrateUnownedTasksToActiveUser() async {

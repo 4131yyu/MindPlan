@@ -185,17 +185,22 @@ class AuthService {
   }
 
   /// Permanently removes the active account and its user-owned data.
-  Future<void> deleteAccount() async {
+  Future<void> deleteAccount({String? password}) async {
     final user = _auth.currentUser;
     if (user == null) {
       throw const AuthInputException('Tidak ada akun yang sedang login.');
     }
+
+    await _reauthenticateForDeletion(user, password: password);
+
     final uid = user.uid;
     final profileRef = _firestore.collection('users').doc(uid);
     final profileSnapshot = await profileRef.get();
     final username = profileSnapshot.data()?['username']?.toString().trim();
 
-    Future<void> clearCollection(CollectionReference<Map<String, dynamic>> collection) async {
+    Future<void> clearCollection(
+      CollectionReference<Map<String, dynamic>> collection,
+    ) async {
       while (true) {
         final snapshot = await collection.limit(450).get();
         if (snapshot.docs.isEmpty) break;
@@ -209,9 +214,12 @@ class AuthService {
 
     await clearCollection(profileRef.collection('tasks'));
     await clearCollection(profileRef.collection('categories'));
-    final usernameRef = username == null || username.isEmpty
-        ? null
-        : _firestore.collection('usernames').doc(username);
+    DocumentReference<Map<String, dynamic>>? usernameRef;
+    if (username != null && username.isNotEmpty) {
+      final candidate = _firestore.collection('usernames').doc(username);
+      final usernameSnapshot = await candidate.get();
+      if (usernameSnapshot.data()?['uid'] == uid) usernameRef = candidate;
+    }
     final batch = _firestore.batch();
     batch.delete(profileRef);
     if (usernameRef != null) batch.delete(usernameRef);
@@ -222,20 +230,98 @@ class AuthService {
     } on FirebaseAuthException catch (error) {
       if (error.code == 'requires-recent-login') {
         throw const AuthInputException(
-          'Untuk keamanan, silakan login ulang terlebih dahulu sebelum menghapus akun.',
+          'Sesi belum cukup baru. Silakan autentikasi ulang dan coba kembali.',
         );
       }
       rethrow;
     }
 
-    await UserSession.instance.logout();
     try {
       await GoogleSignIn.instance.signOut();
     } catch (_) {
       // Google sign-out may be unavailable when this account used another provider.
     }
+    try {
+      await _auth.signOut();
+    } catch (_) {
+      // The delete operation may already have signed out the Firebase user.
+    }
+    await UserSession.instance.logout();
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove('mindplan.firstLoginDate');
+  }
+
+  Future<void> _reauthenticateForDeletion(
+    User user, {
+    required String? password,
+  }) async {
+    final providers = user.providerData.map((info) => info.providerId).toSet();
+
+    if (providers.contains(GoogleAuthProvider.PROVIDER_ID)) {
+      if (kIsWeb) {
+        await user.reauthenticateWithPopup(GoogleAuthProvider());
+        return;
+      }
+
+      _googleInitialization ??= GoogleSignIn.instance.initialize();
+      await _googleInitialization;
+      try {
+        // Force a fresh Google authentication before generating Firebase creds.
+        try {
+          await GoogleSignIn.instance.signOut();
+        } catch (_) {
+          // Firebase may be linked to Google while no Google SDK session exists.
+        }
+        const emailScope = 'https://www.googleapis.com/auth/userinfo.email';
+        final googleUser = await GoogleSignIn.instance.authenticate(
+          scopeHint: const [emailScope],
+        );
+        final idToken = googleUser.authentication.idToken;
+        if (idToken == null) {
+          throw const AuthInputException(
+            'Token Google tidak tersedia. Coba autentikasi ulang.',
+          );
+        }
+        var authorization = await googleUser.authorizationClient
+            .authorizationForScopes(const [emailScope]);
+        authorization ??= await googleUser.authorizationClient.authorizeScopes(
+          const [emailScope],
+        );
+        final credential = GoogleAuthProvider.credential(
+          accessToken: authorization.accessToken,
+          idToken: idToken,
+        );
+        await user.reauthenticateWithCredential(credential);
+      } on GoogleSignInException catch (error) {
+        if (error.code == GoogleSignInExceptionCode.canceled) {
+          throw const AccountDeletionCanceledException();
+        }
+        rethrow;
+      }
+      return;
+    }
+
+    if (providers.contains(EmailAuthProvider.PROVIDER_ID)) {
+      final email = user.email;
+      if (email == null || email.isEmpty) {
+        throw const AuthInputException(
+          'Email akun tidak tersedia untuk autentikasi ulang.',
+        );
+      }
+      if (password == null || password.isEmpty) {
+        throw const AccountDeletionPasswordRequiredException();
+      }
+      final credential = EmailAuthProvider.credential(
+        email: email,
+        password: password,
+      );
+      await user.reauthenticateWithCredential(credential);
+      return;
+    }
+
+    throw const AuthInputException(
+      'Penyedia login akun ini belum didukung untuk hapus akun.',
+    );
   }
 
   Future<void> _syncSession(User user, {String? username, String? name}) async {
@@ -312,6 +398,16 @@ class AuthInputException implements Exception {
   final String message;
   @override
   String toString() => message;
+}
+
+class AccountDeletionCanceledException extends AuthInputException {
+  const AccountDeletionCanceledException()
+    : super('Autentikasi Google dibatalkan. Akun tidak dihapus.');
+}
+
+class AccountDeletionPasswordRequiredException extends AuthInputException {
+  const AccountDeletionPasswordRequiredException()
+    : super('Masukkan password untuk autentikasi ulang.');
 }
 
 class UsernameAlreadyExistsException extends AuthInputException {

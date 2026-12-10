@@ -1,8 +1,14 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
+
+import 'task_model.dart';
+import 'themed_surface.dart';
 
 class ReminderService {
   ReminderService._();
@@ -12,15 +18,28 @@ class ReminderService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
-  bool _notificationPermissionRequested = false;
-  bool _exactAlarmPermissionRequested = false;
+  Future<void> _rescheduleQueue = Future<void>.value();
+  static const _notificationPromptedKey = 'mindplan.notifications.prompted.v1';
+  static const _exactAlarmPromptDismissedKey =
+      'mindplan.exact_alarm.prompt_dismissed.v1';
+  static const _taskPayloadPrefix = 'mindplan-task:';
+  static const _systemSettingsChannel = MethodChannel(
+    'com.mindplan.app/system_settings',
+  );
 
   Future<void> init() async {
     if (kIsWeb || _initialized) return;
 
     timezone_data.initializeTimeZones();
-    final localTimezone = await FlutterTimezone.getLocalTimezone();
-    timezone.setLocalLocation(timezone.getLocation(localTimezone.identifier));
+    try {
+      final localTimezone = await FlutterTimezone.getLocalTimezone();
+      timezone.setLocalLocation(timezone.getLocation(localTimezone.identifier));
+    } catch (error) {
+      debugPrint(
+        'Zona waktu perangkat tidak tersedia, memakai Asia/Jakarta: $error',
+      );
+      timezone.setLocalLocation(timezone.getLocation('Asia/Jakarta'));
+    }
 
     const settings = InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -34,9 +53,7 @@ class ReminderService {
         requestBadgePermission: false,
         requestSoundPermission: false,
       ),
-      linux: LinuxInitializationSettings(
-        defaultActionName: 'Buka notifikasi',
-      ),
+      linux: LinuxInitializationSettings(defaultActionName: 'Buka notifikasi'),
       windows: WindowsInitializationSettings(
         appName: 'MindPlan',
         appUserModelId: 'com.example.project_application_uas',
@@ -48,21 +65,63 @@ class ReminderService {
     _initialized = true;
   }
 
-  /// Requests notification permission only after an explicit user action.
-  Future<bool> requestNotificationPermission() async {
+  /// Requests notification access and explains exact-alarm access once.
+  Future<bool> requestPermissions({
+    BuildContext? context,
+    bool userInitiated = false,
+  }) async {
     if (kIsWeb) return false;
     if (!_initialized) await init();
 
+    var notificationsAllowed = true;
     if (defaultTargetPlatform == TargetPlatform.android) {
-      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >();
-      return await androidPlugin?.requestNotificationsPermission() ?? true;
+      final androidPlugin =
+          _plugin
+              .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin
+              >();
+      if (androidPlugin != null) {
+        final preferences = await SharedPreferences.getInstance();
+        notificationsAllowed =
+            await androidPlugin.areNotificationsEnabled() ?? true;
+        final wasPrompted =
+            preferences.getBool(_notificationPromptedKey) ?? false;
+        if (!notificationsAllowed && (!wasPrompted || userInitiated)) {
+          await preferences.setBool(_notificationPromptedKey, true);
+          notificationsAllowed =
+              await androidPlugin.requestNotificationsPermission() ?? false;
+        }
+        final canScheduleExact =
+            await androidPlugin.canScheduleExactNotifications() ?? false;
+        if (notificationsAllowed &&
+            !canScheduleExact &&
+            context != null &&
+            context.mounted) {
+          final dismissed =
+              preferences.getBool(_exactAlarmPromptDismissedKey) ?? false;
+          if (!dismissed || userInitiated) {
+            final openSettings = await _showExactAlarmExplanation(context);
+            if (openSettings == true) {
+              await androidPlugin.requestExactAlarmsPermission();
+              final allowed =
+                  await androidPlugin.canScheduleExactNotifications() ?? false;
+              if (!allowed) {
+                await preferences.setBool(_exactAlarmPromptDismissedKey, true);
+              }
+            } else {
+              await preferences.setBool(_exactAlarmPromptDismissedKey, true);
+            }
+          }
+        }
+      }
+      return notificationsAllowed;
     }
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      final iosPlugin = _plugin.resolvePlatformSpecificImplementation<
-        IOSFlutterLocalNotificationsPlugin
-      >();
+      final iosPlugin =
+          _plugin
+              .resolvePlatformSpecificImplementation<
+                IOSFlutterLocalNotificationsPlugin
+              >();
       return await iosPlugin?.requestPermissions(
             alert: true,
             badge: true,
@@ -71,9 +130,11 @@ class ReminderService {
           false;
     }
     if (defaultTargetPlatform == TargetPlatform.macOS) {
-      final macPlugin = _plugin.resolvePlatformSpecificImplementation<
-        MacOSFlutterLocalNotificationsPlugin
-      >();
+      final macPlugin =
+          _plugin
+              .resolvePlatformSpecificImplementation<
+                MacOSFlutterLocalNotificationsPlugin
+              >();
       return await macPlugin?.requestPermissions(
             alert: true,
             badge: true,
@@ -84,58 +145,81 @@ class ReminderService {
     return true;
   }
 
-  /// Requests notification and exact-alarm access when the platform supports it.
-  /// Exact alarms are optional; scheduling falls back to inexact alarms if denied.
-  Future<bool> requestPermissions() async {
-    if (kIsWeb) return false;
-    if (!_initialized) await init();
+  Future<bool?> _showExactAlarmExplanation(BuildContext context) {
+    return showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => ThemedAlertDialog(
+            title: const Text('Izinkan pengingat tepat waktu?'),
+            content: const Text(
+              'Akses alarm tepat membantu pengingat deadline tetap akurat saat mode hemat daya aktif. Kamu bisa mengaturnya sekarang atau nanti.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Nanti'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Buka Pengaturan'),
+              ),
+            ],
+          ),
+    );
+  }
 
-    var notificationsAllowed = true;
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >();
-      if (androidPlugin != null) {
-        if (!_notificationPermissionRequested) {
-          _notificationPermissionRequested = true;
-          notificationsAllowed =
-              await androidPlugin.requestNotificationsPermission() ?? false;
-        } else {
-          notificationsAllowed =
-              await androidPlugin.areNotificationsEnabled() ?? true;
-        }
-        final canScheduleExact =
-            await androidPlugin.canScheduleExactNotifications() ?? false;
-        if (!canScheduleExact && !_exactAlarmPermissionRequested) {
-          _exactAlarmPermissionRequested = true;
-          await androidPlugin.requestExactAlarmsPermission();
-        }
+  Future<void> openBatteryOptimizationSettings() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _systemSettingsChannel.invokeMethod<void>(
+        'openBatteryOptimizationSettings',
+      );
+    } on PlatformException catch (error) {
+      debugPrint('Pengaturan optimasi baterai tidak dapat dibuka: $error');
+      rethrow;
+    }
+  }
+
+  Future<void> rescheduleTasks(Iterable<Task> tasks) async {
+    if (kIsWeb) return;
+    final snapshot = List<Task>.of(tasks);
+    _rescheduleQueue = _rescheduleQueue
+        .catchError((Object _) {})
+        .then((_) => _rescheduleTaskSnapshot(snapshot));
+    try {
+      await _rescheduleQueue;
+    } catch (error) {
+      debugPrint('Gagal menjadwalkan ulang pengingat: $error');
+    }
+  }
+
+  Future<void> _rescheduleTaskSnapshot(List<Task> tasks) async {
+    if (!_initialized) await init();
+    final preferences = await SharedPreferences.getInstance();
+    final enabled =
+        preferences.getBool(taskRemindersEnabledPreferenceKey) ?? true;
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final notification in pending) {
+      // This plugin is reserved for task reminders; cancel legacy payloads too.
+      await _plugin.cancel(id: notification.id);
+    }
+    for (final task in tasks) {
+      final reminderAt = task.effectiveReminderAt;
+      if (task.isDone ||
+          reminderAt == null ||
+          !reminderAt.isAfter(DateTime.now())) {
+        continue;
       }
-      return notificationsAllowed;
+      await scheduleTaskReminder(
+        taskId: task.id,
+        title: task.title,
+        deadline: task.deadline,
+        reminderAt: reminderAt,
+        reminderOffsetMinutes: task.effectiveReminderMinutesBefore,
+        enabled: enabled,
+        isCompleted: task.isDone,
+      );
     }
-    if (defaultTargetPlatform == TargetPlatform.iOS) {
-      final iosPlugin = _plugin.resolvePlatformSpecificImplementation<
-        IOSFlutterLocalNotificationsPlugin
-      >();
-      return await iosPlugin?.requestPermissions(
-            alert: true,
-            badge: true,
-            sound: true,
-          ) ??
-          false;
-    }
-    if (defaultTargetPlatform == TargetPlatform.macOS) {
-      final macPlugin = _plugin.resolvePlatformSpecificImplementation<
-        MacOSFlutterLocalNotificationsPlugin
-      >();
-      return await macPlugin?.requestPermissions(
-            alert: true,
-            badge: true,
-            sound: true,
-          ) ??
-          false;
-    }
-    return true;
   }
 
   int notificationIdForTask(String taskId) {
@@ -150,6 +234,7 @@ class ReminderService {
     required String taskId,
     required String title,
     required DateTime deadline,
+    DateTime? reminderAt,
     int? reminderOffsetMinutes,
     bool enabled = true,
     bool isCompleted = false,
@@ -160,21 +245,23 @@ class ReminderService {
     if (!_initialized) await init();
     final id = notificationIdForTask(taskId);
     await _plugin.cancel(id: id);
-    if (!enabled || isCompleted || reminderOffsetMinutes == null) return;
+    if (!enabled || isCompleted) return;
 
-    final reminderAt = deadline.subtract(
-      Duration(minutes: reminderOffsetMinutes),
-    );
-    if (!reminderAt.isAfter(DateTime.now())) return;
+    final scheduledAt =
+        reminderOffsetMinutes != null
+            ? deadline.subtract(Duration(minutes: reminderOffsetMinutes))
+            : reminderAt;
+    if (scheduledAt == null || !scheduledAt.isAfter(DateTime.now())) return;
 
     if (requestPermission && !await requestPermissions()) return;
 
     var scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
     if (defaultTargetPlatform == TargetPlatform.android) {
-      final androidPlugin = _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >();
+      final androidPlugin =
+          _plugin
+              .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin
+              >();
       if (await androidPlugin?.canScheduleExactNotifications() ?? false) {
         scheduleMode = AndroidScheduleMode.exactAllowWhileIdle;
       }
@@ -196,10 +283,10 @@ class ReminderService {
       id: id,
       title: title,
       body: body ?? 'Deadline tugas akan segera tiba.',
-      scheduledDate: timezone.TZDateTime.from(reminderAt, timezone.local),
+      scheduledDate: timezone.TZDateTime.from(scheduledAt, timezone.local),
       notificationDetails: details,
       androidScheduleMode: scheduleMode,
-      payload: id.toString(),
+      payload: '$_taskPayloadPrefix$taskId',
     );
   }
 

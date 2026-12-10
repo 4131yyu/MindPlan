@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../utility/app_settings.dart';
@@ -66,8 +67,10 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() => _isUpdatingReminders = true);
       var permissionGranted = false;
       try {
-        permissionGranted =
-            await ReminderService.instance.requestPermissions();
+        permissionGranted = await ReminderService.instance.requestPermissions(
+          context: context,
+          userInitiated: true,
+        );
       } catch (error) {
         debugPrint('Permintaan izin notifikasi gagal: $error');
       }
@@ -82,7 +85,8 @@ class _SettingsPageState extends State<SettingsPage> {
         if (!mounted) return;
         NotificationHelper.showWarning(
           context: context,
-          message: 'Izin notifikasi ditolak. Aktifkan izin dari pengaturan perangkat untuk memakai pengingat.',
+          message:
+              'Izin notifikasi ditolak. Aktifkan izin dari pengaturan perangkat untuk memakai pengingat.',
         );
         return;
       }
@@ -93,25 +97,54 @@ class _SettingsPageState extends State<SettingsPage> {
     });
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool(taskRemindersEnabledPreferenceKey, enabled);
-    await _syncTaskReminders(enabled);
+    await _syncTaskReminders();
     if (mounted) setState(() => _isUpdatingReminders = false);
   }
 
-  Future<void> _syncTaskReminders(bool enabled) async {
-    for (final task in currentUserTasks) {
-      final minutesBefore = task.effectiveReminderMinutesBefore;
-      try {
-        await ReminderService.instance.scheduleTaskReminder(
-          taskId: task.id,
-          title: task.title,
-          deadline: task.deadline,
-          reminderOffsetMinutes: minutesBefore,
-          enabled: enabled,
-          isCompleted: task.isDone,
-        );
-      } catch (error) {
-        debugPrint('Gagal menyinkronkan pengingat tugas: $error');
-      }
+  Future<void> _selectColorPalette(AppColorPalette palette) async {
+    try {
+      await AppTheme.setColorPalette(palette);
+    } catch (error) {
+      if (!mounted) return;
+      NotificationHelper.showError(
+        context: context,
+        message: 'Warna aksen gagal disimpan. Coba lagi.',
+      );
+      debugPrint('Gagal menyimpan palet warna: $error');
+    }
+  }
+
+  Future<void> _selectUiStyle(AppUiStyle style) async {
+    try {
+      await AppTheme.setUiStyle(style);
+    } catch (error) {
+      if (!mounted) return;
+      NotificationHelper.showError(
+        context: context,
+        message: 'Gaya tampilan gagal disimpan. Coba lagi.',
+      );
+      debugPrint('Gagal menyimpan gaya tampilan: $error');
+    }
+  }
+
+  Future<void> _syncTaskReminders() async {
+    try {
+      await ReminderService.instance.rescheduleTasks(currentUserTasks);
+    } catch (error) {
+      debugPrint('Gagal menyinkronkan pengingat tugas: $error');
+    }
+  }
+
+  Future<void> _openBatteryOptimizationSettings() async {
+    try {
+      await ReminderService.instance.openBatteryOptimizationSettings();
+    } catch (_) {
+      if (!mounted) return;
+      NotificationHelper.showWarning(
+        context: context,
+        message:
+            'Pengaturan optimasi baterai tidak dapat dibuka di perangkat ini.',
+      );
     }
   }
 
@@ -132,410 +165,461 @@ class _SettingsPageState extends State<SettingsPage> {
       child: Padding(
         padding: const EdgeInsets.only(top: 16),
         child: Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        title: Row(
-          children: [
-            Image.asset(
-              'assets/icons/MindPlan_xxxhdpi.png',
-              width: 24,
-              height: 24,
-              fit: BoxFit.contain,
-            ),
-            const SizedBox(width: 10),
-            Text('Pengaturan', style: TextStyle(color: scheme.onSurface)),
-          ],
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
-        children: [
-          Text(
-            'Personalisasi aplikasi',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Atur tampilan MindPlan agar nyaman dipakai setiap hari.',
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 22),
-          ThemedCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: ValueListenableBuilder<ThemeMode>(
-              valueListenable: AppSettings.themeMode,
-              builder:
-                  (context, currentMode, _) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const ListTile(
-                        leading: Icon(Icons.palette_outlined),
-                        title: Text('Tampilan'),
-                        subtitle: Text('Pilih tema yang paling nyaman untukmu'),
-                      ),
-                      RadioGroup<ThemeMode>(
-                        groupValue: currentMode,
-                        onChanged: (value) {
-                          if (value != null) AppSettings.setThemeMode(value);
-                        },
-                        child: Column(
-                          children:
-                              ThemeMode.values
-                                  .map(
-                                    (mode) => RadioListTile<ThemeMode>(
-                                      value: mode,
-                                      title: Text(_label(mode)),
-                                      secondary: Icon(_icon(mode)),
-                                    ),
-                                  )
-                                  .toList(),
-                        ),
-                      ),
-                    ],
-                  ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          ThemedCard(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            title: Row(
               children: [
-                const ListTile(
-                  leading: Icon(Icons.color_lens_outlined),
-                  title: Text('Warna Aksen'),
-                  subtitle: Text('Pilih palet warna MindPlan.'),
+                Image.asset(
+                  'assets/icons/MindPlan_xxxhdpi.png',
+                  width: 24,
+                  height: 24,
+                  fit: BoxFit.contain,
                 ),
-                ValueListenableBuilder<AppColorPalette>(
-                  valueListenable: AppTheme.colorPalette,
-                  builder: (context, palette, _) => LayoutBuilder(
-                    builder: (context, constraints) {
-                      final width = (constraints.maxWidth - 10) / 2;
-                      return Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: AppColorPalette.values.map((value) {
-                          return SizedBox(
-                            width: width,
-                            child: _PaletteChoice(
-                              palette: value,
-                              selected: palette == value,
-                              onTap: () => AppTheme.setColorPalette(value),
-                            ),
-                          );
-                        }).toList(),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.dashboard_customize_outlined),
-                  title: Text('Gaya Tampilan UI'),
-                  subtitle: Text('Pilih bentuk permukaan dan kartu.'),
-                ),
-                ValueListenableBuilder<AppUiStyle>(
-                  valueListenable: AppTheme.uiStyle,
-                  builder: (context, style, _) => LayoutBuilder(
-                    builder: (context, constraints) {
-                      final width = (constraints.maxWidth - 10) / 2;
-                      return Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: AppUiStyle.values.map((value) {
-                          return SizedBox(
-                            width: width,
-                            child: _StyleChoice(
-                              style: value,
-                              selected: style == value,
-                              onTap: () => AppTheme.setUiStyle(value),
-                            ),
-                          );
-                        }).toList(),
-                      );
-                    },
-                  ),
-                ),
+                const SizedBox(width: 10),
+                Text('Pengaturan', style: TextStyle(color: scheme.onSurface)),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          ThemedCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                SwitchListTile.adaptive(
-                  value: _taskRemindersEnabled,
-                  onChanged:
-                      _isUpdatingReminders ? null : _setTaskRemindersEnabled,
-                  secondary: Icon(
-                    Icons.notifications_active_outlined,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  title: const Text('Aktifkan Pengingat Tugas'),
-                  subtitle: const Text(
-                    'Terima pengingat sebelum deadline tugas.',
-                  ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
+            children: [
+              Text(
+                'Personalisasi aplikasi',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w800,
                 ),
-                Divider(
-                  height: 1,
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-                ListTile(
-                  leading: Icon(
-                    Icons.notifications_none_rounded,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  title: const Text('Tes Notifikasi'),
-                  subtitle: const Text('Kirim satu notifikasi percobaan.'),
-                  trailing: TextButton.icon(
-                    onPressed: _showTestNotification,
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Tes'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          ThemedCard(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Image.asset(
-                        'assets/icons/play_store_512.png',
-                        width: 52,
-                        height: 52,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          Text(
-                            'MindPlan',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w800),
-                          ),
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary
-                                  .withValues(alpha: .14),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              child: Text(
-                                'v1.0.1',
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'Asisten manajemen tugas dan jadwal harian untuk membantu '
-                  'mencatat, memprioritaskan, dan menyelesaikan target tepat '
-                  'waktu dengan sinkronisasi cloud & pengingat otomatis.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Divider(
-                  height: 1,
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary
-                            .withValues(alpha: .14),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.code_rounded,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Atur tampilan MindPlan agar nyaman dipakai setiap hari.',
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 22),
+              ThemedCard(
+                padding: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: ValueListenableBuilder<ThemeMode>(
+                  valueListenable: AppSettings.themeMode,
+                  builder:
+                      (context, currentMode, _) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Dikembangkan oleh \nMuhammad Abiyyu Salam',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                          const ListTile(
+                            leading: Icon(Icons.palette_outlined),
+                            title: Text('Tampilan'),
+                            subtitle: Text(
+                              'Pilih tema yang paling nyaman untukmu',
+                            ),
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'Flutter & Mobile App Developer',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
+                          RadioGroup<ThemeMode>(
+                            groupValue: currentMode,
+                            onChanged: (value) {
+                              if (value != null) {
+                                AppSettings.setThemeMode(value);
+                              }
+                            },
+                            child: Column(
+                              children:
+                                  ThemeMode.values
+                                      .map(
+                                        (mode) => RadioListTile<ThemeMode>(
+                                          value: mode,
+                                          title: Text(_label(mode)),
+                                          secondary: Icon(_icon(mode)),
+                                        ),
+                                      )
+                                      .toList(),
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
                 ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
+              ),
+              const SizedBox(height: 12),
+              ThemedCard(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ActionChip(
-                      avatar: const Icon(Icons.code_rounded, size: 17),
-                      label: const Text('GitHub'),
-                      onPressed: () => _openDeveloperLink(
-                        Uri.parse('https://github.com/4131yyu'),
-                      ),
+                    const ListTile(
+                      leading: Icon(Icons.color_lens_outlined),
+                      title: Text('Warna Aksen'),
+                      subtitle: Text('Pilih palet warna MindPlan.'),
                     ),
-                    // ActionChip(
-                    //   avatar: const Icon(Icons.work_outline_rounded, size: 17),
-                    //   label: const Text('LinkedIn / Portofolio'),
-                    //   onPressed: () => _openDeveloperLink(
-                    //     Uri.parse('https://linkedin.com/in/username-kamu'),
-                    //   ),
-                    // ),
+                    ValueListenableBuilder<AppColorPalette>(
+                      valueListenable: AppTheme.colorPalette,
+                      builder:
+                          (context, palette, _) => LayoutBuilder(
+                            builder: (context, constraints) {
+                              final width = (constraints.maxWidth - 10) / 2;
+                              return Wrap(
+                                spacing: 10,
+                                runSpacing: 10,
+                                children:
+                                    AppColorPalette.values.map((value) {
+                                      return SizedBox(
+                                        width: width,
+                                        child: _PaletteChoice(
+                                          palette: value,
+                                          selected: palette == value,
+                                          onTap:
+                                              () => _selectColorPalette(value),
+                                        ),
+                                      );
+                                    }).toList(),
+                              );
+                            },
+                          ),
+                    ),
+                    const SizedBox(height: 24),
+                    const ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.dashboard_customize_outlined),
+                      title: Text('Gaya Tampilan UI'),
+                      subtitle: Text('Pilih bentuk permukaan dan kartu.'),
+                    ),
+                    ValueListenableBuilder<AppUiStyle>(
+                      valueListenable: AppTheme.uiStyle,
+                      builder:
+                          (context, style, _) => LayoutBuilder(
+                            builder: (context, constraints) {
+                              final width = (constraints.maxWidth - 10) / 2;
+                              return Wrap(
+                                spacing: 10,
+                                runSpacing: 10,
+                                children:
+                                    AppUiStyle.values.map((value) {
+                                      return SizedBox(
+                                        width: width,
+                                        child: _StyleChoice(
+                                          style: value,
+                                          selected: style == value,
+                                          onTap: () => _selectUiStyle(value),
+                                        ),
+                                      );
+                                    }).toList(),
+                              );
+                            },
+                          ),
+                    ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          // Account section
-          Text(
-            'Akun',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          const Text('Kelola akun dan sesi login Anda.'),
-          const SizedBox(height: 16),
-          ThemedCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                if (!isLoggedIn) ...[
-                  ListTile(
-                    leading: const Icon(Icons.login_outlined),
-                    title: const Text('Masuk / Daftar'),
-                    subtitle: const Text(
-                      'Masuk untuk menyimpan data dan sinkronisasi',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _navigateToLogin(context),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.person_add_outlined),
-                    title: const Text('Buat Akun Baru'),
-                    subtitle: const Text('Daftar untuk akses penuh fitur'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _navigateToRegister(context),
-                  ),
-                ] else ...[
-                  ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      child: Text(
-                        UserSession.instance.currentFullName.isNotEmpty
-                            ? UserSession.instance.currentFullName[0]
-                                .toUpperCase()
-                            : 'U',
-                        style: const TextStyle(
-                          color: Color(0xFFCFD5DF),
-                          fontWeight: FontWeight.bold,
-                        ),
+              ),
+              const SizedBox(height: 16),
+              ThemedCard(
+                padding: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    SwitchListTile.adaptive(
+                      value: _taskRemindersEnabled,
+                      onChanged:
+                          _isUpdatingReminders
+                              ? null
+                              : _setTaskRemindersEnabled,
+                      secondary: Icon(
+                        Icons.notifications_active_outlined,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      title: const Text('Aktifkan Pengingat Tugas'),
+                      subtitle: const Text(
+                        'Terima pengingat sebelum deadline tugas.',
                       ),
                     ),
-                    title: Text(
-                      UserSession.instance.currentFullName.isNotEmpty
-                          ? UserSession.instance.currentFullName
-                          : 'Pengguna',
+                    Divider(
+                      height: 1,
+                      color: Theme.of(context).colorScheme.outlineVariant,
                     ),
-                    subtitle: Text(
-                      [
-                        if (UserSession.instance.currentUsername.isNotEmpty)
-                          '@${UserSession.instance.currentUsername}',
-                        if (UserSession.instance.profession.isNotEmpty)
-                          UserSession.instance.profession,
-                      ].join(' · '),
+                    ListTile(
+                      leading: Icon(
+                        Icons.notifications_none_rounded,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      title: const Text('Tes Notifikasi'),
+                      subtitle: const Text('Kirim satu notifikasi percobaan.'),
+                      trailing: TextButton.icon(
+                        onPressed: _showTestNotification,
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('Tes'),
+                      ),
                     ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _showProfileDialog(context),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.logout, color: Color(0xFFB96C72)),
-                    title: const Text(
-                      'Keluar',
-                      style: TextStyle(color: Color(0xFFB96C72)),
+                    if (Theme.of(context).platform ==
+                        TargetPlatform.android) ...[
+                      Divider(
+                        height: 1,
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                      ListTile(
+                        leading: Icon(
+                          Icons.battery_saver_outlined,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        title: const Text('Optimasi Baterai'),
+                        subtitle: const Text(
+                          'Bantu MindPlan mengirim pengingat tepat waktu saat hemat daya.',
+                        ),
+                        trailing: const Icon(Icons.open_in_new_rounded),
+                        onTap: _openBatteryOptimizationSettings,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              ThemedCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.asset(
+                            'assets/icons/play_store_512.png',
+                            width: 52,
+                            height: 52,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                'MindPlan',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.primary.withValues(alpha: .14),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  child: Text(
+                                    'v1.0.1',
+                                    style: TextStyle(
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    subtitle: const Text('Keluar dari akun Anda'),
-                    onTap: () => _showLogoutConfirmation(context),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.delete_forever_outlined, color: Color(0xFFB85C62)),
-                    title: const Text('Hapus Akun Permanen', style: TextStyle(color: Color(0xFFB85C62))),
-                    subtitle: const Text('Hapus akun dan seluruh data secara permanen'),
-                    enabled: !_isDeletingAccount,
-                    onTap: _isDeletingAccount ? null : _showDeleteAccountConfirmation,
-                  ),
-                ],
-              ],
-            ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Asisten manajemen tugas dan jadwal harian untuk membantu '
+                      'mencatat, memprioritaskan, dan menyelesaikan target tepat '
+                      'waktu dengan sinkronisasi cloud & pengingat otomatis.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Divider(
+                      height: 1,
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.primary.withValues(alpha: .14),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.code_rounded,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Dikembangkan oleh \nMuhammad Abiyyu Salam',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                'Flutter & Mobile App Developer',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.bodySmall?.copyWith(
+                                  color:
+                                      Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        ActionChip(
+                          avatar: const Icon(Icons.code_rounded, size: 17),
+                          label: const Text('GitHub'),
+                          onPressed:
+                              () => _openDeveloperLink(
+                                Uri.parse('https://github.com/4131yyu'),
+                              ),
+                        ),
+                        // ActionChip(
+                        //   avatar: const Icon(Icons.work_outline_rounded, size: 17),
+                        //   label: const Text('LinkedIn / Portofolio'),
+                        //   onPressed: () => _openDeveloperLink(
+                        //     Uri.parse('https://linkedin.com/in/username-kamu'),
+                        //   ),
+                        // ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              // Account section
+              Text(
+                'Akun',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text('Kelola akun dan sesi login Anda.'),
+              const SizedBox(height: 16),
+              ThemedCard(
+                padding: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    if (!isLoggedIn) ...[
+                      ListTile(
+                        leading: const Icon(Icons.login_outlined),
+                        title: const Text('Masuk / Daftar'),
+                        subtitle: const Text(
+                          'Masuk untuk menyimpan data dan sinkronisasi',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _navigateToLogin(context),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.person_add_outlined),
+                        title: const Text('Buat Akun Baru'),
+                        subtitle: const Text('Daftar untuk akses penuh fitur'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _navigateToRegister(context),
+                      ),
+                    ] else ...[
+                      ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
+                          child: Text(
+                            UserSession.instance.currentFullName.isNotEmpty
+                                ? UserSession.instance.currentFullName[0]
+                                    .toUpperCase()
+                                : 'U',
+                            style: const TextStyle(
+                              color: Color(0xFFCFD5DF),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        title: Text(
+                          UserSession.instance.currentFullName.isNotEmpty
+                              ? UserSession.instance.currentFullName
+                              : 'Pengguna',
+                        ),
+                        subtitle: Text(
+                          [
+                            if (UserSession.instance.currentUsername.isNotEmpty)
+                              '@${UserSession.instance.currentUsername}',
+                            if (UserSession.instance.profession.isNotEmpty)
+                              UserSession.instance.profession,
+                          ].join(' · '),
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _showProfileDialog(context),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(
+                          Icons.logout,
+                          color: Color(0xFFB96C72),
+                        ),
+                        title: const Text(
+                          'Keluar',
+                          style: TextStyle(color: Color(0xFFB96C72)),
+                        ),
+                        subtitle: const Text('Keluar dari akun Anda'),
+                        onTap: () => _showLogoutConfirmation(context),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(
+                          Icons.delete_forever_outlined,
+                          color: Color(0xFFB85C62),
+                        ),
+                        title: const Text(
+                          'Hapus Akun Permanen',
+                          style: TextStyle(color: Color(0xFFB85C62)),
+                        ),
+                        subtitle: const Text(
+                          'Hapus akun dan seluruh data secara permanen',
+                        ),
+                        enabled: !_isDeletingAccount,
+                        onTap:
+                            _isDeletingAccount
+                                ? null
+                                : _showDeleteAccountConfirmation,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-      ),
+        ),
       ),
     );
   }
@@ -601,19 +685,58 @@ class _SettingsPageState extends State<SettingsPage> {
           child: ThemedCard(
             borderRadius: 24,
             padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(width: 48, height: 48, decoration: BoxDecoration(color: scheme.error.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.logout_rounded, color: scheme.error)),
-              const SizedBox(height: 16),
-              Text('Keluar dari akun?', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: scheme.onSurface)),
-              const SizedBox(height: 8),
-              Text('Kamu perlu masuk kembali untuk mengakses akun MindPlan.', style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-              const SizedBox(height: 24),
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Batal')),
-                const SizedBox(width: 8),
-                FilledButton(style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError), onPressed: () async { Navigator.pop(dialogContext); await _performLogout(context); }, child: const Text('Keluar')),
-              ]),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: scheme.error.withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(Icons.logout_rounded, color: scheme.error),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Keluar dari akun?',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Kamu perlu masuk kembali untuk mengakses akun MindPlan.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: const Text('Batal'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: scheme.error,
+                        foregroundColor: scheme.onError,
+                      ),
+                      onPressed: () async {
+                        Navigator.pop(dialogContext);
+                        await _performLogout(context);
+                      },
+                      child: const Text('Keluar'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -621,28 +744,50 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _performLogout(BuildContext context) async {
-    await UserSession.instance.logout();
+    final navigator = Navigator.of(context);
+    await AuthService().signOut();
     if (!context.mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+    navigator.pushNamedAndRemoveUntil('/login', (route) => false);
   }
 
   Future<void> _showDeleteAccountConfirmation() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => ThemedAlertDialog(
-        title: const Text('Hapus akun secara permanen?'),
-        content: const Text('Semua tugas, kategori, dan data akun akan dihapus. Tindakan ini tidak dapat dibatalkan.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB85C62)),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus permanen'),
+      builder:
+          (dialogContext) => ThemedAlertDialog(
+            title: const Text('Hapus akun secara permanen?'),
+            content: const Text(
+              'Semua tugas, kategori, dan data akun akan dihapus. Tindakan ini tidak dapat dibatalkan.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFB85C62),
+                ),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Hapus permanen'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
     if (confirmed != true || !mounted) return;
+
+    final authUser = FirebaseAuth.instance.currentUser;
+    final providerIds =
+        authUser?.providerData.map((provider) => provider.providerId).toSet() ??
+        const <String>{};
+    final needsPassword =
+        !providerIds.contains(GoogleAuthProvider.PROVIDER_ID) &&
+        providerIds.contains(EmailAuthProvider.PROVIDER_ID);
+    final password =
+        needsPassword ? await _promptAccountDeletionPassword() : null;
+    if (needsPassword && password == null) return;
+    if (!mounted) return;
+
     setState(() => _isDeletingAccount = true);
     showDialog<void>(
       context: context,
@@ -650,19 +795,69 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
     try {
-      await AuthService().deleteAccount();
+      await AuthService().deleteAccount(password: password);
       if (!mounted) return;
       Navigator.of(context, rootNavigator: true).pop();
+      NotificationHelper.showSuccess(
+        context: context,
+        title: 'Akun berhasil dihapus',
+        message: 'Akun dan data MindPlan telah dihapus permanen.',
+      );
       Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
     } catch (error) {
       if (!mounted) return;
       Navigator.of(context, rootNavigator: true).pop();
       setState(() => _isDeletingAccount = false);
-      NotificationHelper.showError(
+      if (error is AccountDeletionCanceledException) {
+        NotificationHelper.showInfo(context: context, message: error.message);
+      } else {
+        NotificationHelper.showError(
+          context: context,
+          message: AuthService.messageFor(error),
+        );
+      }
+    }
+  }
+
+  Future<String?> _promptAccountDeletionPassword() async {
+    final controller = TextEditingController();
+    final password = await showDialog<String>(
+      context: context,
+      builder:
+          (dialogContext) => ThemedAlertDialog(
+            title: const Text('Konfirmasi password'),
+            content: TextField(
+              controller: controller,
+              autofocus: true,
+              obscureText: true,
+              textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(
+                labelText: 'Password akun',
+                border: OutlineInputBorder(),
+              ),
+              onSubmitted: (value) => Navigator.pop(dialogContext, value),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, controller.text),
+                child: const Text('Lanjutkan'),
+              ),
+            ],
+          ),
+    );
+    controller.dispose();
+    if (password == null || password.isNotEmpty) return password;
+    if (mounted) {
+      NotificationHelper.showWarning(
         context: context,
-        message: AuthService.messageFor(error),
+        message: 'Password tidak boleh kosong.',
       );
     }
+    return null;
   }
 
   String _label(ThemeMode mode) => switch (mode) {
@@ -733,9 +928,10 @@ class _PaletteChoice extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: selected
-                ? scheme.primary.withValues(alpha: .08)
-                : scheme.surfaceContainerLow,
+            color:
+                selected
+                    ? scheme.primary.withValues(alpha: .08)
+                    : scheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: selected ? scheme.primary : scheme.outlineVariant,
@@ -764,23 +960,26 @@ class _PaletteChoice extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Row(
-                children: _swatches
-                    .map(
-                      (color) => Container(
-                        width: 20,
-                        height: 20,
-                        margin: const EdgeInsets.only(right: 6),
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: scheme.outlineVariant.withValues(alpha: .7),
-                            width: 1,
+                children:
+                    _swatches
+                        .map(
+                          (color) => Container(
+                            width: 20,
+                            height: 20,
+                            margin: const EdgeInsets.only(right: 6),
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: scheme.outlineVariant.withValues(
+                                  alpha: .7,
+                                ),
+                                width: 1,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    )
-                    .toList(),
+                        )
+                        .toList(),
               ),
             ],
           ),
@@ -828,9 +1027,10 @@ class _StyleChoice extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: selected
-                ? scheme.primary.withValues(alpha: .08)
-                : scheme.surfaceContainerLow,
+            color:
+                selected
+                    ? scheme.primary.withValues(alpha: .08)
+                    : scheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: selected ? scheme.primary : scheme.outlineVariant,
@@ -866,25 +1066,28 @@ class _StyleChoice extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
-                  color: isGlass
-                      ? scheme.primary.withValues(alpha: .12)
-                      : scheme.surface,
+                  color:
+                      isGlass
+                          ? scheme.primary.withValues(alpha: .12)
+                          : scheme.surface,
                   borderRadius: BorderRadius.circular(isGlass ? 20 : 16),
-                  border: isElevated
-                      ? null
-                      : Border.all(
-                          color: scheme.outlineVariant.withValues(alpha: .8),
-                          width: 1,
-                        ),
-                  boxShadow: isElevated
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: .10),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
+                  border:
+                      isElevated
+                          ? null
+                          : Border.all(
+                            color: scheme.outlineVariant.withValues(alpha: .8),
+                            width: 1,
                           ),
-                        ]
-                      : null,
+                  boxShadow:
+                      isElevated
+                          ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: .10),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ]
+                          : null,
                 ),
                 child: Row(
                   children: [
