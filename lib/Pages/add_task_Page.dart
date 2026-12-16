@@ -14,6 +14,7 @@ import '../utility/user_session.dart';
 import '../utility/notification.dart';
 import '../utility/reminder_service.dart';
 import '../utility/themed_surface.dart';
+import '../utility/page_header.dart';
 
 class AddTaskPage extends StatefulWidget {
   const AddTaskPage({super.key});
@@ -325,15 +326,7 @@ class _AddTaskPageState extends State<AddTaskPage> {
         child: Scaffold(
           backgroundColor: Colors.transparent,
           resizeToAvoidBottomInset: true,
-          appBar: AppBar(
-            title: const Text('Tugas Baru'),
-            centerTitle: true,
-            leading: IconButton(
-              tooltip: 'Kembali',
-              onPressed: () => Navigator.maybePop(context),
-              icon: const Icon(Icons.arrow_back_rounded),
-            ),
-          ),
+          appBar: const MindPlanPageHeader(title: 'Tugas Baru'),
           body: SafeArea(
             top: false,
             child: Center(

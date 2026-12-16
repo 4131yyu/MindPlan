@@ -46,8 +46,12 @@ class _StatisticsPageState extends State<StatisticsPage> {
       return ThemedScaffoldBackground(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          body: Center(
-            child: CircularProgressIndicator(color: color.primary),
+          body: SafeArea(
+            top: true,
+            bottom: false,
+            child: Center(
+              child: CircularProgressIndicator(color: color.primary),
+            ),
           ),
         ),
       );
@@ -62,7 +66,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
           onRefresh: () async {},
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 120),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 144),
             children: [
               Row(
                 children: [

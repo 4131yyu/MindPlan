@@ -1,9 +1,13 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'task_model.dart';
 import 'themed_surface.dart';
 import 'linkable_task_text.dart';
+import 'deadline_remaining_text.dart';
 
 class TaskCard extends StatefulWidget {
   final Task? task;
@@ -41,7 +45,7 @@ class _TaskCardState extends State<TaskCard>
   void initState() {
     super.initState();
     _animationController = AnimationController(
-      duration: const Duration(milliseconds: 180),
+      duration: const Duration(milliseconds: 240),
       vsync: this,
     );
   }
@@ -57,7 +61,7 @@ class _TaskCardState extends State<TaskCard>
       _animationController.stop();
     }
     _dragAnimation = Tween<double>(begin: _dragOffset, end: target).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
+      CurvedAnimation(parent: _animationController, curve: Curves.easeOutCubic),
     );
     _animationController.forward(from: 0).then((_) {
       if (mounted) {
@@ -76,7 +80,7 @@ class _TaskCardState extends State<TaskCard>
     }
 
     final colorScheme = Theme.of(context).colorScheme;
-    final isOverdue = currentTask.isOverdue();
+    final attachmentBytes = _firstAttachmentBytes(currentTask);
 
     // Adaptive background for light/dark mode
     final background = _getBackgroundColor(currentTask, colorScheme);
@@ -302,15 +306,12 @@ class _TaskCardState extends State<TaskCard>
                                       ),
                                     ),
                                     const SizedBox(height: 6),
-                                    Text(
-                                      _statusLabel(currentTask),
+                                    DeadlineRemainingText(
+                                      deadline: currentTask.deadline,
+                                      isCompleted: currentTask.isDone,
                                       style: Theme.of(
                                         context,
                                       ).textTheme.bodySmall?.copyWith(
-                                        color:
-                                            isOverdue
-                                                ? _getOverdueColor(colorScheme)
-                                                : colorScheme.onSurfaceVariant,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -325,6 +326,20 @@ class _TaskCardState extends State<TaskCard>
                                   ],
                                 ),
                               ),
+                              if (attachmentBytes != null) ...[
+                                const SizedBox(width: 8),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.memory(
+                                    attachmentBytes,
+                                    width: 56,
+                                    height: 56,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) =>
+                                        const SizedBox.shrink(),
+                                  ),
+                                ),
+                              ],
                               // Right side - only toggle indicator (non-interactive)
                               Column(
                                 mainAxisSize: MainAxisSize.min,
@@ -403,28 +418,17 @@ class _TaskCardState extends State<TaskCard>
     }
   }
 
-  Color _getOverdueColor(ColorScheme colorScheme) {
-    return colorScheme.error;
-  }
-
-  String _statusLabel(Task currentTask) {
-    if (currentTask.isDone) return 'Selesai';
-    if (currentTask.isOverdue()) {
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final dueDate = DateTime(
-        currentTask.deadline.year,
-        currentTask.deadline.month,
-        currentTask.deadline.day,
-      );
-      final lateDays = today.difference(dueDate).inDays;
-      return lateDays <= 0
-          ? 'Terlambat'
-          : lateDays == 1
-          ? 'Terlambat • 1 hari'
-          : 'Terlambat • $lateDays hari';
+  Uint8List? _firstAttachmentBytes(Task task) {
+    final value = task.imageBase64List.isNotEmpty
+        ? task.imageBase64List.first
+        : task.imageBase64;
+    if (value == null || value.isEmpty) return null;
+    try {
+      final encoded = value.contains(',') ? value.split(',').last : value;
+      return base64Decode(encoded);
+    } catch (_) {
+      return null;
     }
-    return currentTask.getRelativeDays();
   }
 }
 

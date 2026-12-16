@@ -12,6 +12,7 @@ import 'edit_task_Page.dart';
 import 'package:intl/intl.dart';
 import '../utility/themed_surface.dart';
 import '../utility/linkable_task_text.dart';
+import '../utility/page_header.dart';
 
 class TaskDetailPage extends StatefulWidget {
   final Task task;
@@ -284,29 +285,18 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     return ThemedScaffoldBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: scheme.surface,
-          foregroundColor: scheme.onSurface,
-          surfaceTintColor: Colors.transparent,
-          title: Text(
-            'Detail Tugas',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          centerTitle: true,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.pop(context),
-          ),
+        appBar: MindPlanPageHeader(
+          title: 'Detail Tugas',
           actions: [
             IconButton(
-              icon: Icon(Icons.edit_document, color: scheme.onSurface),
-              onPressed: _editTask,
               tooltip: 'Edit Tugas',
+              onPressed: _editTask,
+              icon: const Icon(Icons.edit_rounded),
             ),
             IconButton(
-              icon: Icon(Icons.delete, color: scheme.error),
-              onPressed: _deleteTask,
               tooltip: 'Hapus Tugas',
+              onPressed: _deleteTask,
+              icon: Icon(Icons.delete_outline_rounded, color: scheme.error),
             ),
           ],
         ),

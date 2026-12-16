@@ -14,6 +14,7 @@ import '../utility/user_session.dart';
 import '../utility/notification.dart';
 import '../utility/reminder_service.dart';
 import '../utility/themed_surface.dart';
+import '../utility/page_header.dart';
 
 class EditTaskPage extends StatefulWidget {
   final Task task;
@@ -376,15 +377,7 @@ class _EditTaskPageState extends State<EditTaskPage> {
         child: Scaffold(
           backgroundColor: Colors.transparent,
           resizeToAvoidBottomInset: true,
-          appBar: AppBar(
-            title: const Text('Edit Tugas'),
-            centerTitle: true,
-            leading: IconButton(
-              tooltip: 'Kembali',
-              onPressed: () => Navigator.maybePop(context),
-              icon: const Icon(Icons.arrow_back_rounded),
-            ),
-          ),
+          appBar: const MindPlanPageHeader(title: 'Edit Tugas'),
           body: SafeArea(
             top: false,
             child: Center(

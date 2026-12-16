@@ -6,6 +6,7 @@ import '../utility/category_data.dart';
 import '../utility/task_data.dart';
 import '../utility/notification.dart';
 import '../utility/themed_surface.dart';
+import '../utility/page_header.dart';
 
 class CategoryPage extends StatefulWidget {
   const CategoryPage({super.key});
@@ -74,19 +75,55 @@ class _CategoryPageState extends State<CategoryPage> {
           child: ThemedCard(
             borderRadius: 24,
             padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(width: 48, height: 48, decoration: BoxDecoration(color: scheme.error.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.category_outlined, color: scheme.error)),
-              const SizedBox(height: 16),
-              Text('Hapus kategori?', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: scheme.onSurface)),
-              const SizedBox(height: 8),
-              Text('Kategori "$category" akan dihapus.', style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-              const SizedBox(height: 24),
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
-                const SizedBox(width: 8),
-                FilledButton(style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError), onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Hapus')),
-              ]),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: scheme.error.withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(Icons.category_outlined, color: scheme.error),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Hapus kategori?',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Kategori "$category" akan dihapus.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: const Text('Batal'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: scheme.error,
+                        foregroundColor: scheme.onError,
+                      ),
+                      onPressed: () => Navigator.pop(dialogContext, true),
+                      child: const Text('Hapus'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -100,67 +137,64 @@ class _CategoryPageState extends State<CategoryPage> {
   Widget build(BuildContext context) {
     return ThemedScaffoldBackground(
       child: Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('Kategori Mata Kuliah'),
-        centerTitle: false,
-      ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 800),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 110),
-              children: [
-                Text(
-                  'Atur kategorimu',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+        backgroundColor: Colors.transparent,
+        appBar: const MindPlanPageHeader(title: 'Kategori Mata Kuliah'),
+        body: SafeArea(
+          top: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 800),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 110),
+                children: [
+                  Text(
+                    'Atur kategorimu',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Buat daftar mata kuliah agar setiap tugas lebih rapi dan mudah dicari.',
-                ),
-                const SizedBox(height: 20),
-                ThemedCard(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _categoryController,
-                          maxLength: 50,
-                          textCapitalization: TextCapitalization.words,
-                          onSubmitted: (_) => _addCategory(),
-                          decoration: const InputDecoration(
-                            hintText: 'Contoh: Pemrograman Mobile',
-                            prefixIcon: Icon(Icons.add_chart_outlined),
-                            border: InputBorder.none,
-                            counterText: '',
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Buat daftar mata kuliah agar setiap tugas lebih rapi dan mudah dicari.',
+                  ),
+                  const SizedBox(height: 20),
+                  ThemedCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _categoryController,
+                            maxLength: 50,
+                            textCapitalization: TextCapitalization.words,
+                            onSubmitted: (_) => _addCategory(),
+                            decoration: const InputDecoration(
+                              hintText: 'Contoh: Pemrograman Mobile',
+                              prefixIcon: Icon(Icons.add_chart_outlined),
+                              border: InputBorder.none,
+                              counterText: '',
+                            ),
                           ),
                         ),
-                      ),
-                      FilledButton(
-                        onPressed: _addCategory,
-                        child: const Text('Tambah'),
-                      ),
-                    ],
+                        FilledButton(
+                          onPressed: _addCategory,
+                          child: const Text('Tambah'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  '${taskCategories.length} kategori tersedia',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 10),
-                ...taskCategories.map(_categoryTile),
-              ],
+                  const SizedBox(height: 24),
+                  Text(
+                    '${taskCategories.length} kategori tersedia',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 10),
+                  ...taskCategories.map(_categoryTile),
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -172,40 +206,40 @@ class _CategoryPageState extends State<CategoryPage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: ThemedCard(
-      padding: EdgeInsets.zero,
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-          child: Icon(
-            Icons.school_outlined,
-            color: Theme.of(context).colorScheme.primary,
+        padding: EdgeInsets.zero,
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+            child: Icon(
+              Icons.school_outlined,
+              color: Theme.of(context).colorScheme.primary,
+            ),
           ),
-        ),
-        title: Text(
-          category,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        subtitle: Text('$count tugas'),
-        trailing:
-            isDefault
-                ? Tooltip(
-                  message: 'Kategori bawaan',
-                  child: Icon(
-                    Icons.lock_outline,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+          title: Text(
+            category,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          subtitle: Text('$count tugas'),
+          trailing:
+              isDefault
+                  ? Tooltip(
+                    message: 'Kategori bawaan',
+                    child: Icon(
+                      Icons.lock_outline,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                  : IconButton(
+                    tooltip: 'Hapus kategori',
+                    onPressed: () => _removeCategory(category),
+                    icon: Icon(
+                      Icons.delete_outline,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
-                )
-                : IconButton(
-                  tooltip: 'Hapus kategori',
-                  onPressed: () => _removeCategory(category),
-                  icon: Icon(
-                    Icons.delete_outline,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                ),
-      ),
+        ),
       ),
     );
   }

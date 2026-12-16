@@ -9,6 +9,8 @@ import '../utility/user_session.dart';
 import '../utility/user_data.dart';
 import '../utility/themed_surface.dart';
 import '../utility/category_data.dart';
+import '../services/auth_service.dart';
+import '../utility/page_header.dart';
 import 'category_page.dart';
 import 'settings_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -239,15 +241,7 @@ class _ProfilePageState extends State<ProfilePage>
     return ThemedScaffoldBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          title: const Text('Profil'),
-          leading: IconButton(
-            tooltip: 'Kembali',
-            onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(Icons.arrow_back_rounded),
-          ),
-        ),
+        appBar: const MindPlanPageHeader(title: 'Profil'),
         body: SafeArea(
           top: false,
           child: Center(
@@ -1103,11 +1097,15 @@ class _ProfilePageState extends State<ProfilePage>
 
   Future<void> _performLogout() async {
     // Clear session data
-    await UserSession.instance.logout();
+    await AuthService().signOut();
     if (!mounted) return;
 
     // Navigate to login screen
-    Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      '/get-started',
+      (route) => false,
+    );
   }
 }
 

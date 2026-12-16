@@ -1,44 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'login_screen.dart';
-import 'main_page.dart';
-import '../utility/user_session.dart';
-import 'email_verification_page.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
-
-  @override
-  State<SplashScreen> createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends State<SplashScreen> {
-  @override
-  void initState() {
-    super.initState();
-    _continueAfterSplash();
-  }
-
-  Future<void> _continueAfterSplash() async {
-    await Future<void>.delayed(const Duration(milliseconds: 1700));
-    if (!mounted) return;
-
-    final firebaseUser = FirebaseAuth.instance.currentUser;
-    final isUnverifiedEmail = firebaseUser != null &&
-        firebaseUser.providerData.any((provider) => provider.providerId == 'password') &&
-        !firebaseUser.emailVerified;
-    final destination = isUnverifiedEmail
-        ? const EmailVerificationPage()
-        : UserSession.instance.isLoggedIn
-        ? const MainPage()
-        : const LoginScreen();
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute<void>(builder: (_) => destination),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,22 +16,22 @@ class _SplashScreenState extends State<SplashScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 76.r,
-                height: 76.r,
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(22.r),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(22.r),
-                  child: Image.asset(
-                    'assets/icons/1024.png',
                     width: 76.r,
                     height: 76.r,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              )
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(22.r),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(22.r),
+                      child: Image.asset(
+                        'assets/icons/1024.png',
+                        width: 76.r,
+                        height: 76.r,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  )
                   .animate()
                   .fadeIn(duration: 450.ms)
                   .scale(

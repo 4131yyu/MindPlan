@@ -369,7 +369,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
     final scheme = Theme.of(context).colorScheme;
 
     return ThemedCard(
-          margin: const EdgeInsets.only(left: 16, right: 16, bottom: 104),
+          margin: const EdgeInsets.only(left: 16, right: 16, bottom: 128),
           padding: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -492,7 +492,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
                           ),
                         )
                         : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(0, 8, 0, 104),
+                          padding: const EdgeInsets.fromLTRB(0, 8, 0, 128),
                           physics: const AlwaysScrollableScrollPhysics(),
                           itemCount: tasks.length,
                           itemBuilder: (context, index) {

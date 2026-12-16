@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'Pages/main_page.dart';
-import 'Pages/splash_screen.dart';
+import 'Pages/auth_gate.dart';
+import 'Pages/get_started_page.dart';
 import 'utility/task_data.dart';
 import 'utility/category_data.dart';
 import 'utility/app_settings.dart';
@@ -72,7 +73,7 @@ class ProjectApp extends StatelessWidget {
                       valueListenable: AppTheme.uiStyle,
                       builder:
                           (context, _, _) => MaterialApp(
-                            home: const SplashScreen(),
+                            home: const AuthGate(),
                             themeMode: mode,
                             theme: AppTheme.themeData(Brightness.light),
                             darkTheme: AppTheme.themeData(Brightness.dark),
@@ -80,6 +81,8 @@ class ProjectApp extends StatelessWidget {
                             title: 'MindPlan',
                             routes: {
                               '/home': (context) => const MainPage(),
+                              '/get-started':
+                                  (context) => const GetStartedPage(),
                               '/login': (context) => const LoginScreen(),
                               '/register': (context) => const RegisterScreen(),
                               '/verify-email':

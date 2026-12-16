@@ -11,6 +11,7 @@ import '../utility/notification.dart';
 import '../utility/app_theme.dart';
 import '../services/auth_service.dart';
 import '../utility/themed_surface.dart';
+import '../utility/page_header.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -162,25 +163,9 @@ class _SettingsPageState extends State<SettingsPage> {
     final scheme = Theme.of(context).colorScheme;
 
     return ThemedScaffoldBackground(
-      child: Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: Scaffold(
+      child: Scaffold(
           backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            title: Row(
-              children: [
-                Image.asset(
-                  'assets/icons/MindPlan_xxxhdpi.png',
-                  width: 24,
-                  height: 24,
-                  fit: BoxFit.contain,
-                ),
-                const SizedBox(width: 10),
-                Text('Pengaturan', style: TextStyle(color: scheme.onSurface)),
-              ],
-            ),
-          ),
+          appBar: const MindPlanPageHeader(title: 'Pengaturan'),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
             children: [
@@ -619,7 +604,6 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-        ),
       ),
     );
   }
@@ -747,7 +731,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final navigator = Navigator.of(context);
     await AuthService().signOut();
     if (!context.mounted) return;
-    navigator.pushNamedAndRemoveUntil('/login', (route) => false);
+    navigator.pushNamedAndRemoveUntil('/get-started', (route) => false);
   }
 
   Future<void> _showDeleteAccountConfirmation() async {
@@ -803,7 +787,11 @@ class _SettingsPageState extends State<SettingsPage> {
         title: 'Akun berhasil dihapus',
         message: 'Akun dan data MindPlan telah dihapus permanen.',
       );
-      Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        '/get-started',
+        (route) => false,
+      );
     } catch (error) {
       if (!mounted) return;
       Navigator.of(context, rootNavigator: true).pop();
