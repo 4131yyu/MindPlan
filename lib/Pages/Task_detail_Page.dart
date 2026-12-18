@@ -271,8 +271,136 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     return images;
   }
 
-  void _showImageViewer(Uint8List image, int position) {
-    TaskAttachmentPicker.showPreview(context, image, position: position);
+  void _showImageViewer(List<Uint8List> images, int initialIndex) {
+    TaskAttachmentPicker.showGalleryPreview(
+      context,
+      images,
+      initialIndex: initialIndex,
+    );
+  }
+
+  Widget _attachmentTile(
+    BuildContext context,
+    List<Uint8List> attachments,
+    int index,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerHighest,
+      child: InkWell(
+        onTap: () => _showImageViewer(attachments, index),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              TaskAttachmentPicker.image(
+                attachments[index],
+                fit: BoxFit.cover,
+              ),
+              Positioned(
+                top: 7,
+                left: 7,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: .5),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      '${index + 1}/${attachments.length}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 7,
+                top: 7,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: .45),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.all(5),
+                    child: Icon(
+                      Icons.zoom_in_rounded,
+                      color: Colors.white,
+                      size: 17,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttachmentCollage(
+    BuildContext context,
+    List<Uint8List> attachments,
+  ) {
+    const gap = 8.0;
+    Widget row(List<int> indexes, double height) => SizedBox(
+      height: height,
+      child: Row(
+        children: [
+          for (var slot = 0; slot < indexes.length; slot++) ...[
+            if (slot > 0) const SizedBox(width: gap),
+            Expanded(child: _attachmentTile(context, attachments, indexes[slot])),
+          ],
+        ],
+      ),
+    );
+
+    if (attachments.length == 1) {
+      return SizedBox(
+        height: 190,
+        width: double.infinity,
+        child: _attachmentTile(context, attachments, 0),
+      );
+    }
+    if (attachments.length == 2) return row([0, 1], 170);
+    if (attachments.length == 3) {
+      return Column(
+        children: [
+          SizedBox(
+            height: 150,
+            width: double.infinity,
+            child: _attachmentTile(context, attachments, 0),
+          ),
+          const SizedBox(height: gap),
+          row([1, 2], 112),
+        ],
+      );
+    }
+    if (attachments.length == 4) {
+      return Column(
+        children: [
+          row([0, 1], 120),
+          const SizedBox(height: gap),
+          row([2, 3], 120),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        row([0, 1], 112),
+        const SizedBox(height: gap),
+        row([2, 3, 4], 112),
+      ],
+    );
   }
 
   @override
@@ -449,34 +577,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                     _DetailSectionCard(
                       title: 'Lampiran (${attachments.length})',
                       icon: Icons.photo_library_outlined,
-                      child: Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children:
-                            attachments.asMap().entries.map((entry) {
-                              final imageWidth =
-                                  ((MediaQuery.sizeOf(context).width - 64) / 2)
-                                      .clamp(130.0, 360.0)
-                                      .toDouble();
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(12),
-                                onTap:
-                                    () => _showImageViewer(
-                                      entry.value,
-                                      entry.key + 1,
-                                    ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: TaskAttachmentPicker.image(
-                                    entry.value,
-                                    width: imageWidth,
-                                    height: 150,
-                                    fit: BoxFit.cover,
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                      ),
+                      child: _buildAttachmentCollage(context, attachments),
                     ),
                   ],
                   SizedBox(height: 24),

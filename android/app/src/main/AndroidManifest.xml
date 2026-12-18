@@ -10,6 +10,15 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
+            android:name="com.yalantis.ucrop.UCropActivity"
+            android:screenOrientation="portrait"
+            android:theme="@style/Ucrop.CropTheme" />
+        <provider
+            android:name="com.superlist.super_native_extensions.DataProvider"
+            android:authorities="com.mindplan.app.SuperClipboardDataProvider"
+            android:exported="true"
+            android:grantUriPermissions="true" />
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"

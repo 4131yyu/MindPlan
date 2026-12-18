@@ -16,6 +16,7 @@ import 'settings_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,6 +54,7 @@ class _ProfilePageState extends State<ProfilePage>
   String? _profileImagePath;
   String? _profileImageBase64;
   bool _isLoadingProfileImage = true;
+  bool _isSavingProfileImage = false;
 
   // Controllers untuk form edit
   late TextEditingController _nameController;
@@ -338,8 +340,32 @@ class _ProfilePageState extends State<ProfilePage>
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       customBorder: const CircleBorder(),
-                      onTap: _showProfilePicturePreview,
-                      child: _buildAvatarImage(photoUrl, scheme),
+                      onTap:
+                          _isSavingProfileImage
+                              ? null
+                              : _showProfilePicturePreview,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _buildAvatarImage(photoUrl, scheme),
+                          if (_isSavingProfileImage)
+                            ClipOval(
+                              child: ColoredBox(
+                                color: scheme.surface.withValues(alpha: .76),
+                                child: Center(
+                                  child: SizedBox(
+                                    width: 28,
+                                    height: 28,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.5,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -353,7 +379,10 @@ class _ProfilePageState extends State<ProfilePage>
                     ),
                     child: InkWell(
                       customBorder: const CircleBorder(),
-                      onTap: _showProfilePictureOptions,
+                      onTap:
+                          _isSavingProfileImage
+                              ? null
+                              : _showProfilePictureOptions,
                       child: Padding(
                         padding: const EdgeInsets.all(7),
                         child: Icon(
@@ -807,7 +836,28 @@ class _ProfilePageState extends State<ProfilePage>
         imageQuality: 55,
       );
       if (picked == null || !mounted) return;
-      final bytes = await picked.readAsBytes();
+      final scheme = Theme.of(context).colorScheme;
+      final cropped = await ImageCropper().cropImage(
+        sourcePath: picked.path,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        compressQuality: 90,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: 'Potong Foto Profil',
+            toolbarColor: scheme.surface,
+            toolbarWidgetColor: scheme.onSurface,
+            activeControlsWidgetColor: scheme.primary,
+            lockAspectRatio: true,
+          ),
+          IOSUiSettings(
+            title: 'Potong Foto Profil',
+            aspectRatioLockEnabled: true,
+          ),
+        ],
+      );
+      if (cropped == null || !mounted) return;
+      setState(() => _isSavingProfileImage = true);
+      final bytes = await File(cropped.path).readAsBytes();
       final directory = await getApplicationDocumentsDirectory();
       final permanentFile = File(
         '${directory.path}${Platform.pathSeparator}profile_$uid.jpg',
@@ -848,6 +898,10 @@ class _ProfilePageState extends State<ProfilePage>
         context: context,
         message: 'Gagal memperbarui foto profil.',
       );
+    } finally {
+      if (mounted && _isSavingProfileImage) {
+        setState(() => _isSavingProfileImage = false);
+      }
     }
   }
 

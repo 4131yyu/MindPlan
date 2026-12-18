@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../utility/task_card.dart';
@@ -149,30 +147,14 @@ class _TasksPageState extends State<TasksPage> {
             ),
           ),
           const SizedBox(height: 10),
-          ThemedFloatingSurface(
-            margin: const EdgeInsets.symmetric(horizontal: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            borderRadius: 24,
-            child: _UnifiedFilterSortBar(
-              status: _status,
-              priority: _priority,
-              sort: _sort,
-              onStatusChanged: (value) => setState(() => _status = value),
-              onPriorityChanged: (value) => setState(() => _priority = value),
-              onSortChanged: (value) => setState(() => _sort = value),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                '${tasks.length} tugas',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
+          _UnifiedFilterSortBar(
+            status: _status,
+            priority: _priority,
+            sort: _sort,
+            taskCount: tasks.length,
+            onStatusChanged: (value) => setState(() => _status = value),
+            onPriorityChanged: (value) => setState(() => _priority = value),
+            onSortChanged: (value) => setState(() => _sort = value),
           ),
           Expanded(
             child:
@@ -263,6 +245,7 @@ class _UnifiedFilterSortBar extends StatefulWidget {
     required this.status,
     required this.priority,
     required this.sort,
+    required this.taskCount,
     required this.onStatusChanged,
     required this.onPriorityChanged,
     required this.onSortChanged,
@@ -271,6 +254,7 @@ class _UnifiedFilterSortBar extends StatefulWidget {
   final _TaskStatusFilter status;
   final String priority;
   final _TaskSort sort;
+  final int taskCount;
   final ValueChanged<_TaskStatusFilter> onStatusChanged;
   final ValueChanged<String> onPriorityChanged;
   final ValueChanged<_TaskSort> onSortChanged;
@@ -314,13 +298,95 @@ class _UnifiedFilterSortBarState extends State<_UnifiedFilterSortBar>
     _TaskSort.title => 'Judul',
   };
 
-  String _statusLabel(_TaskStatusFilter value) => switch (value) {
-    _TaskStatusFilter.all => 'Semua',
-    _TaskStatusFilter.active => 'Belum selesai',
-    _TaskStatusFilter.completed => 'Selesai',
-    _TaskStatusFilter.today => 'Hari ini',
-    _TaskStatusFilter.overdue => 'Terlambat',
-  };
+  Widget _buildStatusTabs(BuildContext context) {
+    const values = [
+      _TaskStatusFilter.all,
+      _TaskStatusFilter.active,
+      _TaskStatusFilter.completed,
+    ];
+    const labels = ['Semua', 'Belum selesai', 'Selesai'];
+    final selectedIndex = values.indexOf(widget.status);
+    final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+        ) ??
+        const TextStyle(fontSize: 12, fontWeight: FontWeight.w500);
+    final scheme = Theme.of(context).colorScheme;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tabWidth = constraints.maxWidth / values.length;
+        return SizedBox(
+          height: 46,
+          child: Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                left: selectedIndex * tabWidth,
+                top: 5,
+                bottom: 5,
+                width: tabWidth,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: scheme.primary.withValues(
+                        alpha: Theme.of(context).brightness == Brightness.dark
+                            ? .22
+                            : .14,
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  for (var index = 0; index < values.length; index++)
+                    Expanded(
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          customBorder: const StadiumBorder(),
+                          splashColor: Colors.transparent,
+                          highlightColor: Colors.transparent,
+                          overlayColor:
+                              const WidgetStatePropertyAll(Colors.transparent),
+                          splashFactory: NoSplash.splashFactory,
+                          onTap: () => widget.onStatusChanged(values[index]),
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: AnimatedDefaultTextStyle(
+                                  duration: const Duration(milliseconds: 240),
+                                  curve: Curves.easeOutCubic,
+                                  style: labelStyle.copyWith(
+                                    color: widget.status == values[index]
+                                        ? scheme.primary
+                                        : scheme.onSurfaceVariant,
+                                    fontWeight: widget.status == values[index]
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                                  child: Text(labels[index], maxLines: 1),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   void _toggleMenu(_FilterMenuType menu) {
     if (_menuEntry != null) {
@@ -475,185 +541,103 @@ class _UnifiedFilterSortBarState extends State<_UnifiedFilterSortBar>
     required VoidCallback onPressed,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: tooltip,
-      child: CompositedTransformTarget(
-        link: link,
-        child: ThemedFloatingSurface(
-          padding: EdgeInsets.zero,
-          borderRadius: 20,
-          borderRadiusGeometry: BorderRadius.circular(20),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: onPressed,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 14, color: scheme.primary),
-                  const SizedBox(width: 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    Icons.arrow_drop_down_rounded,
-                    size: 14,
-                    color: scheme.primary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: 46,
-      child: Row(
-        children: [
-          Expanded(
-            child: ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (bounds) => const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                stops: [0, .86, 1],
-                colors: [Colors.white, Colors.white, Colors.transparent],
-              ).createShader(bounds),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
+    final isSortMenu = identical(link, _sortMenuLink);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: isSortMenu ? 116 : 92),
+      child: Tooltip(
+        message: tooltip,
+        child: CompositedTransformTarget(
+          link: link,
+          child: ThemedFloatingSurface(
+            padding: EdgeInsets.zero,
+            borderRadius: 20,
+            borderRadiusGeometry: BorderRadius.circular(20),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: onPressed,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (final value in _TaskStatusFilter.values)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 3),
-                        child: _FilterPill(
-                          label: _statusLabel(value),
-                          selected: widget.status == value,
-                          onPressed: () => widget.onStatusChanged(value),
+                    Icon(icon, size: 14, color: scheme.primary),
+                    const SizedBox(width: 3),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: scheme.primary,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      Icons.arrow_drop_down_rounded,
+                      size: 14,
+                      color: scheme.primary,
+                    ),
                   ],
                 ),
               ),
             ),
           ),
-          Container(
-            width: 1,
-            height: 22,
-            margin: const EdgeInsets.symmetric(horizontal: 5),
-            color: scheme.outlineVariant,
-          ),
-          _dropdownButton(
-            link: _priorityMenuLink,
-            icon: Icons.flag_outlined,
-            label: widget.priority,
-            tooltip: 'Filter prioritas',
-            onPressed: () => _toggleMenu(_FilterMenuType.priority),
-          ),
-          const SizedBox(width: 4),
-          _dropdownButton(
-            link: _sortMenuLink,
-            icon: Icons.sort_rounded,
-            label: _sortLabel(widget.sort),
-            tooltip: 'Urutkan tugas',
-            onPressed: () => _toggleMenu(_FilterMenuType.sort),
-          ),
-        ],
+        ),
       ),
     );
-  }
-}
-
-class _FilterPill extends StatefulWidget {
-  const _FilterPill({
-    required this.label,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  @override
-  State<_FilterPill> createState() => _FilterPillState();
-}
-
-class _FilterPillState extends State<_FilterPill> {
-  void _selectAndReveal() {
-    widget.onPressed();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(
-        Scrollable.ensureVisible(
-          context,
-          alignment: .5,
-          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-        ),
-      );
-    });
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = scheme.brightness == Brightness.dark;
-    final activeColor =
-        isDark ? scheme.primary.withValues(alpha: .22) : scheme.primaryContainer;
-    return Material(
-      color: Colors.transparent,
-      shape: const StadiumBorder(),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: _selectAndReveal,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          padding: EdgeInsets.symmetric(
-            horizontal: widget.selected ? 13 : 11,
-            vertical: 8,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ThemedFloatingSurface(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            borderRadius: 24,
+            child: SizedBox(height: 46, child: _buildStatusTabs(context)),
           ),
-          decoration: ShapeDecoration(
-            color: widget.selected ? activeColor : Colors.transparent,
-            shape: const StadiumBorder(),
-          ),
-          child: AnimatedScale(
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
-            scale: widget.selected ? 1 : .98,
-            child: AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              style: TextStyle(
-                color:
-                    widget.selected
-                        ? (isDark ? scheme.primary : scheme.onPrimaryContainer)
-                        : scheme.onSurfaceVariant,
-                fontWeight:
-                    widget.selected ? FontWeight.w700 : FontWeight.w500,
-                fontSize: 12,
-              ),
-              child: Text(widget.label, maxLines: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '${widget.taskCount} tugas',
+                  maxLines: 1,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _dropdownButton(
+                      link: _priorityMenuLink,
+                      icon: Icons.flag_outlined,
+                      label: widget.priority,
+                      tooltip: 'Filter prioritas',
+                      onPressed: () => _toggleMenu(_FilterMenuType.priority),
+                    ),
+                    const SizedBox(width: 8),
+                    _dropdownButton(
+                      link: _sortMenuLink,
+                      icon: Icons.sort_rounded,
+                      label: _sortLabel(widget.sort),
+                      tooltip: 'Urutkan tugas',
+                      onPressed: () => _toggleMenu(_FilterMenuType.sort),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }

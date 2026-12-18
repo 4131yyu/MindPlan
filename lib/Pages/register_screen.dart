@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:project_application_uas/utility/notification.dart';
 import '../services/auth_service.dart';
 import '../utility/themed_surface.dart';
+import '../utility/progress_button_content.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -30,6 +31,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool showPassword = false;
   bool showConfirmPassword = false;
   bool _isLoading = false;
+  bool _registerSucceeded = false;
 
   Future<void> _validateRegister() async {
     if (_formKey.currentState!.validate()) {
@@ -47,14 +49,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
         return;
       }
 
-      setState(() => _isLoading = true);
+      setState(() {
+        _isLoading = true;
+        _registerSucceeded = false;
+      });
       try {
-        await AuthService().registerWithEmailAndUsername(
+        await keepProgressVisible(AuthService().registerWithEmailAndUsername(
           email,
           password,
           username,
           displayName: fullName,
-        );
+        ));
+        if (!mounted) return;
+        setState(() => _registerSucceeded = true);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
         if (!mounted) return;
         NotificationHelper.showSuccess(
           context: context,
@@ -420,34 +428,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         // Register Button
                         SizedBox(
                           width: double.infinity,
+                          height: 52,
                           child: ElevatedButton(
-                            onPressed: _isLoading ? null : _validateRegister,
+                            onPressed: _isLoading || _registerSucceeded
+                                ? null
+                                : _validateRegister,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: colorScheme.primary,
-                              foregroundColor: colorScheme.onPrimary,
-                              padding: EdgeInsets.symmetric(vertical: 16),
+                              animationDuration: const Duration(milliseconds: 280),
+                              backgroundColor: _registerSucceeded
+                                  ? colorScheme.tertiaryContainer
+                                  : colorScheme.primary,
+                              foregroundColor: _registerSucceeded
+                                  ? colorScheme.onTertiaryContainer
+                                  : colorScheme.onPrimary,
+                              padding: EdgeInsets.zero,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                               elevation: 0,
                             ),
-                            child:
-                                _isLoading
-                                    ? SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: colorScheme.onPrimary,
-                                      ),
-                                    )
-                                    : Text(
-                                      'Daftar',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16,
-                                      ),
-                                    ),
+                            child: ProgressButtonContent(
+                              isLoading: _isLoading,
+                              isSuccess: _registerSucceeded,
+                              label: 'Daftar',
+                              loadingLabel: 'Membuat akun...',
+                              successLabel: 'Berhasil',
+                              labelStyle: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
                           ),
                         ),
                         SizedBox(height: 24),

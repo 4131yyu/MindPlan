@@ -9,6 +9,7 @@ import 'package:project_application_uas/utility/notification.dart';
 import 'package:project_application_uas/utility/task_data.dart';
 import 'package:project_application_uas/services/auth_service.dart';
 import '../utility/themed_surface.dart';
+import '../utility/progress_button_content.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -28,6 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool showPassword = false;
   bool _isLoading = false;
+  bool _loginSucceeded = false;
   bool _isGoogleLoading = false;
   final TextEditingController _resetEmailController = TextEditingController();
 
@@ -47,16 +49,25 @@ class _LoginScreenState extends State<LoginScreen> {
       final username = usernameController.text.trim();
       final password = passwordController.text.trim();
 
-      setState(() => _isLoading = true);
+      setState(() {
+        _isLoading = true;
+        _loginSucceeded = false;
+      });
       try {
-        await AuthService().loginWithEmail(username, password);
-        final verified = await AuthService().checkEmailVerified();
+        final verified = await keepProgressVisible(() async {
+          await AuthService().loginWithEmail(username, password);
+          final isVerified = await AuthService().checkEmailVerified();
+          if (isVerified) await migrateUnownedTasksToActiveUser();
+          return isVerified;
+        }());
         if (!verified) {
           if (!mounted) return;
           Navigator.pushReplacementNamed(context, '/verify-email');
           return;
         }
-        await migrateUnownedTasksToActiveUser();
+        if (!mounted) return;
+        setState(() => _loginSucceeded = true);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
         String currentUserName = UserSession.instance.currentFullName;
         if (!mounted) return;
         NotificationHelper.showSuccess(
@@ -65,13 +76,10 @@ class _LoginScreenState extends State<LoginScreen> {
           message: "Selamat datang, \n$currentUserName",
           duration: const Duration(seconds: 3),
         );
-        Future.delayed(const Duration(seconds: 1), () {
-          if (!mounted) return;
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => const MainPage()),
-          );
-        });
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const MainPage()),
+        );
       } catch (error) {
         if (!mounted) return;
         NotificationHelper.showError(
@@ -317,39 +325,38 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         SizedBox(height: 16),
                         SizedBox(
-                          height: 56,
+                          height: 52,
                           width: double.infinity,
                           child: ElevatedButton(
                             onPressed:
-                                _isLoading || _isGoogleLoading
+                                _isLoading || _loginSucceeded || _isGoogleLoading
                                     ? null
                                     : _validateLogin,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: colorScheme.primary,
-                              foregroundColor: colorScheme.onPrimary,
-                              padding: EdgeInsets.symmetric(vertical: 16),
+                              animationDuration: const Duration(milliseconds: 280),
+                              backgroundColor: _loginSucceeded
+                                  ? colorScheme.tertiaryContainer
+                                  : colorScheme.primary,
+                              foregroundColor: _loginSucceeded
+                                  ? colorScheme.onTertiaryContainer
+                                  : colorScheme.onPrimary,
+                              padding: EdgeInsets.zero,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                               elevation: 0,
                             ),
-                            child:
-                                _isLoading
-                                    ? SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: colorScheme.onPrimary,
-                                      ),
-                                    )
-                                    : Text(
-                                      'Login',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16,
-                                      ),
-                                    ),
+                            child: ProgressButtonContent(
+                              isLoading: _isLoading,
+                              isSuccess: _loginSucceeded,
+                              label: 'Login',
+                              loadingLabel: 'Memproses login...',
+                              successLabel: 'Berhasil',
+                              labelStyle: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
                           ),
                         ),
                         SizedBox(height: 24),

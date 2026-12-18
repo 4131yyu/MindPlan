@@ -15,6 +15,8 @@ import '../utility/notification.dart';
 import '../utility/reminder_service.dart';
 import '../utility/themed_surface.dart';
 import '../utility/page_header.dart';
+import '../utility/squash_toggle.dart';
+import '../utility/progress_button_content.dart';
 
 class AddTaskPage extends StatefulWidget {
   const AddTaskPage({super.key});
@@ -37,6 +39,7 @@ class _AddTaskPageState extends State<AddTaskPage> {
   final List<Subtask> _subtasks = [];
   final TextEditingController _subtaskController = TextEditingController();
   bool _isSaving = false;
+  bool _saveSucceeded = false;
   bool _lastUnsavedChanges = false;
 
   bool get _hasUnsavedChanges =>
@@ -190,33 +193,10 @@ class _AddTaskPageState extends State<AddTaskPage> {
   }
 
   Future<void> _addCategory() async {
-    final controller = TextEditingController();
     final category = await showDialog<String>(
       context: context,
-      builder:
-          (dialogContext) => ThemedAlertDialog(
-            title: const Text('Kategori baru'),
-            content: TextField(
-              controller: controller,
-              autofocus: true,
-              maxLength: 50,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(hintText: 'Contoh: Basis Data'),
-              onSubmitted: (value) => Navigator.pop(dialogContext, value),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, controller.text),
-                child: const Text('Tambah'),
-              ),
-            ],
-          ),
+      builder: (_) => const _AddCategoryDialog(),
     );
-    controller.dispose();
     if (category == null || !mounted) return;
     final added = await addTaskCategory(category);
     if (!mounted) return;
@@ -231,6 +211,7 @@ class _AddTaskPageState extends State<AddTaskPage> {
   }
 
   Future<void> _save() async {
+    if (_isSaving) return;
     if (!_formKey.currentState!.validate()) return;
     if (_deadline == null) {
       NotificationHelper.showWarning(
@@ -246,6 +227,13 @@ class _AddTaskPageState extends State<AddTaskPage> {
       );
       return;
     }
+    if (_images.length > maxTaskImageCount) {
+      NotificationHelper.showWarning(
+        context: context,
+        message: 'Lampiran tugas maksimal $maxTaskImageCount gambar.',
+      );
+      return;
+    }
 
     final encodedImages = _images.map(base64Encode).toList();
     if (taskImageBase64PayloadBytes(encodedImages) > maxTaskImageBase64Bytes) {
@@ -257,7 +245,13 @@ class _AddTaskPageState extends State<AddTaskPage> {
       return;
     }
 
-    final task = Task.safe(
+    setState(() {
+      _isSaving = true;
+      _saveSucceeded = false;
+    });
+    try {
+      final saved = await keepProgressVisible(() async {
+        final task = Task.safe(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       userId: UserSession.instance.userId,
       title: _titleController.text,
@@ -274,23 +268,32 @@ class _AddTaskPageState extends State<AddTaskPage> {
       reminderMinutesBefore: _reminderMinutesBefore,
       subtasks: _subtasks,
       imageBase64List: encodedImages,
-    );
-    if (!addTask(task)) {
-      NotificationHelper.showError(
-        context: context,
-        message: 'Tugas gagal disimpan. Coba lagi.',
-      );
-      return;
+        );
+        if (!addTask(task)) {
+          if (mounted) {
+            NotificationHelper.showError(
+              context: context,
+              message: 'Tugas gagal disimpan. Coba lagi.',
+            );
+          }
+          return false;
+        }
+        try {
+          await _syncTaskReminder(task);
+        } catch (error) {
+          debugPrint('Gagal menjadwalkan pengingat tugas: $error');
+        }
+        return true;
+      }());
+      if (!saved || !mounted) return;
+      setState(() => _saveSucceeded = true);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted) return;
+      refreshCurrentUserTasks();
+      Navigator.pop(context, true);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
-    try {
-      await _syncTaskReminder(task);
-    } catch (error) {
-      debugPrint('Gagal menjadwalkan pengingat tugas: $error');
-    }
-    if (!mounted) return;
-    refreshCurrentUserTasks();
-    _isSaving = true;
-    Navigator.pop(context, true);
   }
 
   Future<void> _syncTaskReminder(Task task) async {
@@ -488,55 +491,71 @@ class _AddTaskPageState extends State<AddTaskPage> {
                                       setState(() => _taskType = value.first),
                             ),
                             const SizedBox(height: 12),
-                            _FormLabel('Pengingat'),
-                            DropdownButtonFormField<int?>(
-                              initialValue: _reminderMinutesBefore,
-                              isExpanded: true,
-                              decoration: _inputDecoration(
-                                context,
-                                'Pilih waktu pengingat',
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(
                                 Icons.notifications_outlined,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
-                              items: [
-                                const DropdownMenuItem<int?>(
-                                  value: null,
-                                  child: Text('Tanpa Pengingat'),
-                                ),
-                                if (_reminderMinutesBefore != null &&
-                                    !const [
-                                      0,
-                                      15,
-                                      60,
-                                      1440,
-                                    ].contains(_reminderMinutesBefore))
-                                  DropdownMenuItem<int?>(
-                                    value: _reminderMinutesBefore,
-                                    child: Text(
-                                      'Pengingat tersimpan ($_reminderMinutesBefore menit)',
-                                    ),
-                                  ),
-                                const DropdownMenuItem<int?>(
-                                  value: 0,
-                                  child: Text('Tepat Waktu'),
-                                ),
-                                const DropdownMenuItem<int?>(
-                                  value: 15,
-                                  child: Text('15 Menit Sebelumnya'),
-                                ),
-                                const DropdownMenuItem<int?>(
-                                  value: 60,
-                                  child: Text('1 Jam Sebelumnya'),
-                                ),
-                                const DropdownMenuItem<int?>(
-                                  value: 1440,
-                                  child: Text('1 Hari Sebelumnya'),
-                                ),
-                              ],
-                              onChanged:
-                                  (value) => setState(
-                                    () => _reminderMinutesBefore = value,
-                                  ),
+                              title: const Text('Pengingat Tugas'),
+                              subtitle: Text(
+                                _reminderMinutesBefore == null
+                                    ? 'Tidak aktif'
+                                    : 'Pilih waktu pengingat sebelum deadline.',
+                              ),
+                              trailing: SquashToggle(
+                                semanticLabel: 'Pengingat Tugas',
+                                value: _reminderMinutesBefore != null,
+                                onChanged: (enabled) => setState(() {
+                                  _reminderMinutesBefore =
+                                      enabled ? 15 : null;
+                                }),
+                              ),
                             ),
+                            if (_reminderMinutesBefore != null)
+                              DropdownButtonFormField<int?>(
+                                initialValue: _reminderMinutesBefore,
+                                isExpanded: true,
+                                decoration: _inputDecoration(
+                                  context,
+                                  'Waktu pengingat',
+                                  Icons.notifications_active_outlined,
+                                ),
+                                items: [
+                                  if (_reminderMinutesBefore != null &&
+                                      !const [
+                                        0,
+                                        15,
+                                        60,
+                                        1440,
+                                      ].contains(_reminderMinutesBefore))
+                                    DropdownMenuItem<int?>(
+                                      value: _reminderMinutesBefore,
+                                      child: Text(
+                                        'Pengingat tersimpan ($_reminderMinutesBefore menit)',
+                                      ),
+                                    ),
+                                  const DropdownMenuItem<int?>(
+                                    value: 0,
+                                    child: Text('Tepat Waktu'),
+                                  ),
+                                  const DropdownMenuItem<int?>(
+                                    value: 15,
+                                    child: Text('15 Menit Sebelumnya'),
+                                  ),
+                                  const DropdownMenuItem<int?>(
+                                    value: 60,
+                                    child: Text('1 Jam Sebelumnya'),
+                                  ),
+                                  const DropdownMenuItem<int?>(
+                                    value: 1440,
+                                    child: Text('1 Hari Sebelumnya'),
+                                  ),
+                                ],
+                                onChanged: (value) => setState(
+                                  () => _reminderMinutesBefore = value,
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -623,12 +642,36 @@ class _AddTaskPageState extends State<AddTaskPage> {
                         ),
                       ),
                       const SizedBox(height: 28),
-                      FilledButton.icon(
-                        onPressed: _save,
-                        icon: const Icon(Icons.check),
-                        label: const Text('Simpan tugas'),
+                      FilledButton(
+                        onPressed: _isSaving ? null : _save,
                         style: FilledButton.styleFrom(
+                          animationDuration: const Duration(milliseconds: 280),
+                          backgroundColor: _saveSucceeded
+                              ? Theme.of(context).colorScheme.tertiaryContainer
+                              : Theme.of(context).colorScheme.primary,
+                          foregroundColor: _saveSucceeded
+                              ? Theme.of(context).colorScheme.onTertiaryContainer
+                              : Theme.of(context).colorScheme.onPrimary,
                           minimumSize: const Size.fromHeight(52),
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: ProgressButtonContent(
+                          isLoading: _isSaving,
+                          isSuccess: _saveSucceeded,
+                          label: 'Simpan tugas',
+                          loadingLabel: 'Menyimpan...',
+                          successLabel: 'Tersimpan',
+                          icon: Icons.check,
+                          labelStyle: TextStyle(
+                            color: _saveSucceeded
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .onTertiaryContainer
+                                : Theme.of(context).colorScheme.onPrimary,
+                          ),
                         ),
                       ),
                     ],
@@ -655,6 +698,46 @@ class _AddTaskPageState extends State<AddTaskPage> {
       _subtaskController.clear();
     });
   }
+}
+
+class _AddCategoryDialog extends StatefulWidget {
+  const _AddCategoryDialog();
+
+  @override
+  State<_AddCategoryDialog> createState() => _AddCategoryDialogState();
+}
+
+class _AddCategoryDialogState extends State<_AddCategoryDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ThemedAlertDialog(
+    title: const Text('Kategori baru'),
+    content: TextField(
+      controller: _controller,
+      autofocus: true,
+      maxLength: 50,
+      textCapitalization: TextCapitalization.words,
+      decoration: const InputDecoration(hintText: 'Contoh: Basis Data'),
+      onSubmitted: (value) => Navigator.pop(context, value),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Batal'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _controller.text),
+        child: const Text('Tambah'),
+      ),
+    ],
+  );
 }
 
 class _FormSection extends StatelessWidget {

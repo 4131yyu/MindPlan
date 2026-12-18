@@ -10,6 +10,8 @@ dependencies:
   flutter:
     sdk: flutter
   image_picker: ^1.1.2
+  image_cropper: ^12.2.1
+  super_drag_and_drop: ^0.9.1
   shimmer: ^3.0.0
   flutter_screenutil: ^5.9.3
   flutter_animate: ^4.5.2

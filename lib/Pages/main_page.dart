@@ -85,25 +85,58 @@ class _MainPageState extends State<MainPage> {
                     margin: EdgeInsets.zero,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 4,
-                      vertical: 5,
+                      vertical: 4,
                     ),
                     borderRadius: 32,
-                    child: Row(
-                      children: [
-                        for (
-                          var index = 0;
-                          index < _destinations.length;
-                          index++
-                        )
-                          Expanded(
-                            child: _NavigationPillItem(
-                              destination: _destinations[index],
-                              selected: _selectedIndex == index,
-                              onPressed:
-                                  () => setState(() => _selectedIndex = index),
-                            ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final tabWidth = constraints.maxWidth / 4;
+                        return SizedBox(
+                          width: constraints.maxWidth,
+                          height: 52,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              AnimatedPositioned(
+                                duration: const Duration(milliseconds: 250),
+                                curve: Curves.easeOutCubic,
+                                left: _selectedIndex * tabWidth,
+                                top: 0,
+                                bottom: 0,
+                                width: tabWidth,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 4,
+                                  ),
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: scheme.primary,
+                                      borderRadius: BorderRadius.circular(24),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  for (var index = 0;
+                                      index < _destinations.length;
+                                      index++)
+                                    Expanded(
+                                      child: _NavigationPillItem(
+                                        destination: _destinations[index],
+                                        selected: _selectedIndex == index,
+                                        onPressed: () => setState(
+                                          () => _selectedIndex = index,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ),
-                      ],
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -165,20 +198,13 @@ class _NavigationPillItem extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(26),
           onTap: onPressed,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Column(
+          child: Column(
               mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeOutCubic,
+                SizedBox(
                   width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: selected ? scheme.primary : Colors.transparent,
-                    shape: BoxShape.circle,
-                  ),
+                  height: 28,
                   child: TweenAnimationBuilder<Color?>(
                     tween: ColorTween(
                       end:
@@ -215,7 +241,7 @@ class _NavigationPillItem extends StatelessWidget {
                         ),
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 0),
                 AnimatedDefaultTextStyle(
                   duration: const Duration(milliseconds: 250),
                   curve: Curves.easeOutCubic,
@@ -223,19 +249,21 @@ class _NavigationPillItem extends StatelessWidget {
                     fontSize: 9.5,
                     height: 1.05,
                     color:
-                        selected ? scheme.primary : scheme.onSurfaceVariant,
+                        selected ? scheme.onPrimary : scheme.onSurfaceVariant,
                     fontWeight:
                         selected ? FontWeight.w700 : FontWeight.w500,
                   ),
-                  child: Text(
-                    destination.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 11,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(destination.label, maxLines: 1),
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
         ),
       ),
     );

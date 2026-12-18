@@ -12,6 +12,7 @@ import '../utility/app_theme.dart';
 import '../services/auth_service.dart';
 import '../utility/themed_surface.dart';
 import '../utility/page_header.dart';
+import '../utility/squash_toggle.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -299,19 +300,22 @@ class _SettingsPageState extends State<SettingsPage> {
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
-                    SwitchListTile.adaptive(
-                      value: _taskRemindersEnabled,
-                      onChanged:
-                          _isUpdatingReminders
-                              ? null
-                              : _setTaskRemindersEnabled,
-                      secondary: Icon(
+                    ListTile(
+                      leading: Icon(
                         Icons.notifications_active_outlined,
                         color: Theme.of(context).colorScheme.primary,
                       ),
                       title: const Text('Aktifkan Pengingat Tugas'),
                       subtitle: const Text(
                         'Terima pengingat sebelum deadline tugas.',
+                      ),
+                      trailing: SquashToggle(
+                        semanticLabel: 'Aktifkan Pengingat Tugas',
+                        value: _taskRemindersEnabled,
+                        onChanged:
+                            _isUpdatingReminders
+                                ? null
+                                : _setTaskRemindersEnabled,
                       ),
                     ),
                     Divider(
@@ -580,23 +584,9 @@ class _SettingsPageState extends State<SettingsPage> {
                         onTap: () => _showLogoutConfirmation(context),
                       ),
                       const Divider(height: 1),
-                      ListTile(
-                        leading: const Icon(
-                          Icons.delete_forever_outlined,
-                          color: Color(0xFFB85C62),
-                        ),
-                        title: const Text(
-                          'Hapus Akun Permanen',
-                          style: TextStyle(color: Color(0xFFB85C62)),
-                        ),
-                        subtitle: const Text(
-                          'Hapus akun dan seluruh data secara permanen',
-                        ),
+                      _HoldToDeleteAccountTile(
                         enabled: !_isDeletingAccount,
-                        onTap:
-                            _isDeletingAccount
-                                ? null
-                                : _showDeleteAccountConfirmation,
+                        onConfirmed: _showDeleteAccountConfirmation,
                       ),
                     ],
                   ],
@@ -859,6 +849,143 @@ class _SettingsPageState extends State<SettingsPage> {
     ThemeMode.light => Icons.light_mode_outlined,
     ThemeMode.dark => Icons.dark_mode_outlined,
   };
+}
+
+class _HoldToDeleteAccountTile extends StatefulWidget {
+  const _HoldToDeleteAccountTile({
+    required this.enabled,
+    required this.onConfirmed,
+  });
+
+  final bool enabled;
+  final VoidCallback onConfirmed;
+
+  @override
+  State<_HoldToDeleteAccountTile> createState() =>
+      _HoldToDeleteAccountTileState();
+}
+
+class _HoldToDeleteAccountTileState extends State<_HoldToDeleteAccountTile>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _holdController;
+  bool _isHolding = false;
+  int? _activePointer;
+  Offset? _pointerStart;
+
+  @override
+  void initState() {
+    super.initState();
+    _holdController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..addStatusListener(_handleHoldStatus);
+  }
+
+  void _handleHoldStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !_isHolding || !mounted) return;
+    setState(() => _isHolding = false);
+    widget.onConfirmed();
+    _holdController.reverse();
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    if (!widget.enabled || _activePointer != null) return;
+    _activePointer = event.pointer;
+    _pointerStart = event.position;
+    setState(() => _isHolding = true);
+    _holdController.forward(from: 0);
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (event.pointer != _activePointer || _pointerStart == null) return;
+    if ((event.position - _pointerStart!).distance > 12) {
+      _finishHold();
+    }
+  }
+
+  void _handlePointerUp(PointerEvent event) {
+    if (event.pointer == _activePointer) _finishHold();
+  }
+
+  void _finishHold() {
+    _activePointer = null;
+    _pointerStart = null;
+    if (_isHolding) setState(() => _isHolding = false);
+    if (_holdController.status != AnimationStatus.completed &&
+        _holdController.status != AnimationStatus.dismissed) {
+      _holdController.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _holdController.removeStatusListener(_handleHoldStatus);
+    _holdController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Listener(
+      onPointerDown: widget.enabled ? _handlePointerDown : null,
+      onPointerMove: widget.enabled ? _handlePointerMove : null,
+      onPointerUp: _handlePointerUp,
+      onPointerCancel: _handlePointerUp,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _holdController,
+                builder: (context, _) => FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: _holdController.value,
+                  child: Container(color: Colors.red.withValues(alpha: .28)),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 3,
+              child: AnimatedBuilder(
+                animation: _holdController,
+                builder: (context, _) => FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: _holdController.value,
+                  child: Container(color: Colors.redAccent),
+                ),
+              ),
+            ),
+            ListTile(
+              tileColor: Colors.transparent,
+              leading: Icon(
+                Icons.delete_forever_outlined,
+                color: scheme.error,
+              ),
+              title: Text(
+                'Hapus Akun Permanen',
+                style: TextStyle(color: scheme.error),
+              ),
+              subtitle: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 160),
+                child: Text(
+                  _isHolding
+                      ? 'Tahan terus untuk menghapus permanen...'
+                      : 'Hapus akun dan seluruh data secara permanen',
+                  key: ValueKey(_isHolding),
+                ),
+              ),
+              enabled: widget.enabled,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _PaletteChoice extends StatelessWidget {

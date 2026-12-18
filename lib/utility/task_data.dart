@@ -12,6 +12,7 @@ import 'reminder_service.dart';
 
 const _tasksStorageKey = 'mindplan.tasks.v1';
 const maxTaskImageBase64Bytes = 700 * 1024;
+const maxTaskImageCount = 5;
 
 final List<Task> globalTasks = [];
 final ValueNotifier<int> taskDataRevision = ValueNotifier<int>(0);
@@ -247,11 +248,13 @@ int taskImageBase64PayloadBytes(Iterable<String> images) =>
 
 bool isTaskImagePayloadWithinFirestoreLimit(Task task) {
   var size = taskImageBase64PayloadBytes(task.imageBase64List);
+  var count = task.imageBase64List.length;
   final legacyImage = task.imageBase64;
   if (legacyImage != null && !task.imageBase64List.contains(legacyImage)) {
     size += legacyImage.length;
+    count++;
   }
-  return size <= maxTaskImageBase64Bytes;
+  return count <= maxTaskImageCount && size <= maxTaskImageBase64Bytes;
 }
 
 Future<void> _deleteTaskFromCloud(String uid, String taskId) async {

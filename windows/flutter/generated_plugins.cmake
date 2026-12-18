@@ -8,6 +8,8 @@ list(APPEND FLUTTER_PLUGIN_LIST
   firebase_auth
   firebase_core
   flutter_timezone
+  irondash_engine_context
+  super_native_extensions
   url_launcher_windows
 )
 

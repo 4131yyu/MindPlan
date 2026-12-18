@@ -613,37 +613,53 @@ class _CategoryBreakdownChart extends StatelessWidget {
     if (total == 0) return const SizedBox();
 
     final sortedCategories = categories.toList();
-    final scheme = Theme.of(context).colorScheme;
-    final colors = [
-      scheme.primary,
-      scheme.secondary,
-      scheme.tertiary,
-      scheme.error,
-      scheme.primaryContainer,
-      scheme.secondaryContainer,
-      scheme.tertiaryContainer,
-      scheme.inversePrimary,
-    ];
+    final colors = Theme.of(context).brightness == Brightness.dark
+        ? const [
+            Color(0xFF9BB8FF),
+            Color(0xFF8ADBCB),
+            Color(0xFFFFC77A),
+            Color(0xFFFFA9C2),
+            Color(0xFFC4A7FF),
+            Color(0xFF8DD6F2),
+            Color(0xFFB7D986),
+            Color(0xFFF1A98B),
+          ]
+        : const [
+            Color(0xFF4169D8),
+            Color(0xFF13836F),
+            Color(0xFFB96500),
+            Color(0xFFB54263),
+            Color(0xFF7042B5),
+            Color(0xFF08789E),
+            Color(0xFF547B20),
+            Color(0xFFA64B2A),
+          ];
 
     final sections = <PieChartSectionData>[];
     for (final cat in sortedCategories) {
       final index = sortedCategories.indexOf(cat);
       final percent = total > 0 ? cat.value / total : 0.0;
       final color = colors[index % colors.length];
+      final percentageColor =
+          ThemeData.estimateBrightnessForColor(color) == Brightness.light
+              ? const Color(0xFF1A1C1E)
+              : Colors.white;
       sections.add(
         PieChartSectionData(
           color: color,
           value: cat.value.toDouble(),
           title: total > 0 ? '${(percent * 100).round()}%' : '',
-          radius: 55,
+          radius: 45,
           titleStyle: TextStyle(
             fontSize: 11,
-            fontWeight: FontWeight.bold,
-            color: scheme.onSurface,
+            fontWeight: FontWeight.w700,
+            color: percentageColor,
             shadows: [
               Shadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 2,
+                color: percentageColor == Colors.white
+                    ? Colors.black.withValues(alpha: .35)
+                    : Colors.white.withValues(alpha: .45),
+                blurRadius: 2.5,
                 offset: const Offset(0, 1),
               ),
             ],
@@ -652,7 +668,7 @@ class _CategoryBreakdownChart extends StatelessWidget {
             label: cat.key,
             color: color,
           ),
-          badgePositionPercentageOffset: 1.6,
+          badgePositionPercentageOffset: 1.85,
         ),
       );
     }
@@ -664,12 +680,15 @@ class _CategoryBreakdownChart extends StatelessWidget {
         children: [
           const SizedBox(height: 24),
           SizedBox(
-            height: 260,
-            child: PieChart(
-              PieChartData(
-                sectionsSpace: 6,
-                centerSpaceRadius: 30,
-                sections: sections,
+            height: 350,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 30),
+              child: PieChart(
+                PieChartData(
+                  sectionsSpace: 6,
+                  centerSpaceRadius: 30,
+                  sections: sections,
+                ),
               ),
             ),
           ),
@@ -702,18 +721,25 @@ class _BadgeLabel extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
       color: color.withValues(alpha: .14),
       borderRadius: BorderRadius.circular(10),
       border: Border.all(color: color.withValues(alpha: .65)),
     ),
-    child: Text(
-      label,
-      style: TextStyle(
-        fontSize: 9,
-        color: Theme.of(context).colorScheme.onSurface,
-        fontWeight: FontWeight.bold,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 88),
+      child: Text(
+        label,
+        softWrap: true,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 10.5,
+          color: Theme.of(context).colorScheme.onSurface,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
   );
