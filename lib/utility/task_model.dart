@@ -192,7 +192,7 @@ class Task {
   }) : imageBase64List = List.unmodifiable(
          (imageBase64List ?? [if (imageBase64 != null) imageBase64])
              .where((image) => image.trim().isNotEmpty)
-             .take(3),
+             .take(5),
        ),
        subtasks = List.unmodifiable(subtasks ?? []),
        tags = List.unmodifiable(tags ?? []),

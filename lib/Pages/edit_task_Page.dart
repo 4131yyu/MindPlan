@@ -294,54 +294,65 @@ class _EditTaskPageState extends State<EditTaskPage> {
       _isSaving = true;
       _saveSucceeded = false;
     });
+    var cloudSynced = true;
     try {
       final saved = await keepProgressVisible(() async {
-    final updatedTask = Task.safe(
-      id: widget.task.id,
-      userId:
-          widget.task.userId.isEmpty
-              ? UserSession.instance.userId
-              : widget.task.userId,
-      title: _titleController.text,
-      description: _descriptionController.text,
-      notesOrLink:
-          _descriptionController.text.trim().isEmpty
-              ? null
-              : _descriptionController.text,
-      deadline: _deadline,
-      priority: _priority,
-      category: _category,
-      courseName: _category,
-      taskType: _taskType,
-      reminderMinutesBefore: _reminderMinutesBefore,
-      subtasks: _subtasks,
-      imageBase64List: encodedImages,
-      createdAt: widget.task.createdAt,
-      completedAt: widget.task.completedAt,
-      isDone: widget.task.isDone,
-    );
-    if (!updateTask(widget.task.id, updatedTask)) {
-      if (mounted) {
-        NotificationHelper.showError(
-          context: context,
-          message: 'Tugas gagal diperbarui.',
+        final updatedTask = Task.safe(
+          id: widget.task.id,
+          userId:
+              widget.task.userId.isEmpty
+                  ? UserSession.instance.userId
+                  : widget.task.userId,
+          title: _titleController.text,
+          description: _descriptionController.text,
+          notesOrLink:
+              _descriptionController.text.trim().isEmpty
+                  ? null
+                  : _descriptionController.text,
+          deadline: _deadline,
+          priority: _priority,
+          category: _category,
+          courseName: _category,
+          taskType: _taskType,
+          reminderMinutesBefore: _reminderMinutesBefore,
+          subtasks: _subtasks,
+          imageBase64List: encodedImages,
+          createdAt: widget.task.createdAt,
+          completedAt: widget.task.completedAt,
+          isDone: widget.task.isDone,
         );
-      }
-      return false;
-    }
-    try {
-      await _syncTaskReminder(updatedTask);
-    } catch (error) {
-      debugPrint('Gagal menjadwalkan pengingat tugas: $error');
-    }
-    return true;
+        if (!updateTask(widget.task.id, updatedTask)) {
+          if (mounted) {
+            NotificationHelper.showError(
+              context: context,
+              message: 'Tugas gagal diperbarui.',
+            );
+          }
+          return false;
+        }
+        try {
+          await _syncTaskReminder(updatedTask);
+        } catch (error) {
+          debugPrint('Gagal menjadwalkan pengingat tugas: $error');
+        }
+        cloudSynced = await syncTaskToCloud(
+          updatedTask,
+        ).timeout(const Duration(seconds: 8), onTimeout: () => false);
+        return true;
       }());
       if (!saved || !mounted) return;
+      if (!cloudSynced) {
+        NotificationHelper.showWarning(
+          context: context,
+          message:
+              'Perubahan tersimpan di perangkat, tetapi sinkronisasi Cloud gagal atau tertunda. Periksa koneksi internet dan akunmu.',
+        );
+      }
       setState(() => _saveSucceeded = true);
       await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (!mounted) return;
-    refreshCurrentUserTasks();
-    Navigator.pop(context, true);
+      if (!mounted) return;
+      refreshCurrentUserTasks();
+      Navigator.pop(context, true);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -556,57 +567,58 @@ class _EditTaskPageState extends State<EditTaskPage> {
                               trailing: SquashToggle(
                                 semanticLabel: 'Pengingat Tugas',
                                 value: _reminderMinutesBefore != null,
-                                onChanged: (enabled) => setState(() {
-                                  _reminderMinutesBefore =
-                                      enabled ? 15 : null;
-                                }),
+                                onChanged:
+                                    (enabled) => setState(() {
+                                      _reminderMinutesBefore =
+                                          enabled ? 15 : null;
+                                    }),
                               ),
                             ),
                             if (_reminderMinutesBefore != null)
                               DropdownButtonFormField<int?>(
-                              initialValue: _reminderMinutesBefore,
-                              isExpanded: true,
-                              decoration: _decoration(
-                                context,
-                                'Pilih waktu pengingat',
-                                Icons.notifications_outlined,
-                              ),
-                              items: [
-                                if (_reminderMinutesBefore != null &&
-                                    !const [
-                                      0,
-                                      15,
-                                      60,
-                                      1440,
-                                    ].contains(_reminderMinutesBefore))
-                                  DropdownMenuItem<int?>(
-                                    value: _reminderMinutesBefore,
-                                    child: Text(
-                                      'Pengingat tersimpan ($_reminderMinutesBefore menit)',
+                                initialValue: _reminderMinutesBefore,
+                                isExpanded: true,
+                                decoration: _decoration(
+                                  context,
+                                  'Pilih waktu pengingat',
+                                  Icons.notifications_outlined,
+                                ),
+                                items: [
+                                  if (_reminderMinutesBefore != null &&
+                                      !const [
+                                        0,
+                                        15,
+                                        60,
+                                        1440,
+                                      ].contains(_reminderMinutesBefore))
+                                    DropdownMenuItem<int?>(
+                                      value: _reminderMinutesBefore,
+                                      child: Text(
+                                        'Pengingat tersimpan ($_reminderMinutesBefore menit)',
+                                      ),
                                     ),
+                                  const DropdownMenuItem<int?>(
+                                    value: 0,
+                                    child: Text('Tepat Waktu'),
                                   ),
-                                const DropdownMenuItem<int?>(
-                                  value: 0,
-                                  child: Text('Tepat Waktu'),
-                                ),
-                                const DropdownMenuItem<int?>(
-                                  value: 15,
-                                  child: Text('15 Menit Sebelumnya'),
-                                ),
-                                const DropdownMenuItem<int?>(
-                                  value: 60,
-                                  child: Text('1 Jam Sebelumnya'),
-                                ),
-                                const DropdownMenuItem<int?>(
-                                  value: 1440,
-                                  child: Text('1 Hari Sebelumnya'),
-                                ),
-                              ],
-                              onChanged:
-                                  (value) => setState(
-                                    () => _reminderMinutesBefore = value,
+                                  const DropdownMenuItem<int?>(
+                                    value: 15,
+                                    child: Text('15 Menit Sebelumnya'),
                                   ),
-                            ),
+                                  const DropdownMenuItem<int?>(
+                                    value: 60,
+                                    child: Text('1 Jam Sebelumnya'),
+                                  ),
+                                  const DropdownMenuItem<int?>(
+                                    value: 1440,
+                                    child: Text('1 Hari Sebelumnya'),
+                                  ),
+                                ],
+                                onChanged:
+                                    (value) => setState(
+                                      () => _reminderMinutesBefore = value,
+                                    ),
+                              ),
                           ],
                         ),
                       ),
@@ -694,12 +706,18 @@ class _EditTaskPageState extends State<EditTaskPage> {
                         onPressed: _isSaving ? null : _save,
                         style: FilledButton.styleFrom(
                           animationDuration: const Duration(milliseconds: 280),
-                          backgroundColor: _saveSucceeded
-                              ? Theme.of(context).colorScheme.tertiaryContainer
-                              : Theme.of(context).colorScheme.primary,
-                          foregroundColor: _saveSucceeded
-                              ? Theme.of(context).colorScheme.onTertiaryContainer
-                              : Theme.of(context).colorScheme.onPrimary,
+                          backgroundColor:
+                              _saveSucceeded
+                                  ? Theme.of(
+                                    context,
+                                  ).colorScheme.tertiaryContainer
+                                  : Theme.of(context).colorScheme.primary,
+                          foregroundColor:
+                              _saveSucceeded
+                                  ? Theme.of(
+                                    context,
+                                  ).colorScheme.onTertiaryContainer
+                                  : Theme.of(context).colorScheme.onPrimary,
                           minimumSize: const Size.fromHeight(52),
                           padding: EdgeInsets.zero,
                           shape: RoundedRectangleBorder(
@@ -714,11 +732,12 @@ class _EditTaskPageState extends State<EditTaskPage> {
                           successLabel: 'Tersimpan',
                           icon: Icons.save_outlined,
                           labelStyle: TextStyle(
-                            color: _saveSucceeded
-                                ? Theme.of(context)
-                                    .colorScheme
-                                    .onTertiaryContainer
-                                : Theme.of(context).colorScheme.onPrimary,
+                            color:
+                                _saveSucceeded
+                                    ? Theme.of(
+                                      context,
+                                    ).colorScheme.onTertiaryContainer
+                                    : Theme.of(context).colorScheme.onPrimary,
                           ),
                         ),
                       ),

@@ -122,7 +122,7 @@ Future<void> bindCurrentUserTaskSync() async {
     final task = globalTasks[index];
     if (task.userId.isEmpty || task.userId == legacyOwner) {
       globalTasks[index] = task.copyWith(userId: firebaseUid);
-      unawaited(_writeTaskToCloud(globalTasks[index]));
+      _syncTaskInBackground(globalTasks[index]);
     }
   }
   if (oldUid != firebaseUid) {
@@ -220,16 +220,18 @@ Future<void> _loadLocalTasksForUser(String uid) async {
   }
 }
 
-Future<void> _writeTaskToCloud(Task task) async {
+Future<bool> syncTaskToCloud(Task task) => _writeTaskToCloud(task);
+
+Future<bool> _writeTaskToCloud(Task task) async {
   final uid = task.userId;
   if (uid.isEmpty ||
       uid != _activeUserId ||
       uid != UserSession.instance.userId) {
-    return;
+    return false;
   }
   if (!isTaskImagePayloadWithinFirestoreLimit(task)) {
     debugPrint('Lampiran tugas ${task.id} melebihi batas payload Firestore.');
-    return;
+    return false;
   }
   try {
     await FirebaseFirestore.instance
@@ -238,9 +240,15 @@ Future<void> _writeTaskToCloud(Task task) async {
         .collection('tasks')
         .doc(task.id)
         .set(task.toJson());
+    return true;
   } catch (error) {
     debugPrint('Gagal menyinkronkan tugas ${task.id}: $error');
+    return false;
   }
+}
+
+void _syncTaskInBackground(Task task) {
+  unawaited(_writeTaskToCloud(task).then<void>((_) {}));
 }
 
 int taskImageBase64PayloadBytes(Iterable<String> images) =>
@@ -281,7 +289,7 @@ Future<void> migrateUnownedTasksToActiveUser() async {
   for (var index = 0; index < globalTasks.length; index++) {
     if (globalTasks[index].userId.isEmpty) {
       globalTasks[index] = globalTasks[index].copyWith(userId: _activeUserId);
-      unawaited(_writeTaskToCloud(globalTasks[index]));
+      _syncTaskInBackground(globalTasks[index]);
     }
   }
   await _saveTasks();
@@ -307,7 +315,7 @@ Future<void> _saveTasks() async {
 
 void _persistTaskChange(Task task) {
   _persistTasks();
-  unawaited(_writeTaskToCloud(task));
+  _syncTaskInBackground(task);
   _notifyTaskDataChanged();
 }
 

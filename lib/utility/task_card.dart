@@ -38,6 +38,7 @@ class TaskCard extends StatefulWidget {
 class _TaskCardState extends State<TaskCard>
     with SingleTickerProviderStateMixin {
   double _dragOffset = 0;
+  bool _isPressed = false;
   late AnimationController _animationController;
   late Animation<double> _dragAnimation;
 
@@ -92,29 +93,38 @@ class _TaskCardState extends State<TaskCard>
     final actionWidth = 100.0;
 
     return GestureDetector(
-      onHorizontalDragStart: widget.enableSwipe ? (_) {
-        if (_animationController.isAnimating) {
-          _animationController.stop();
-        }
-      } : null,
-      onHorizontalDragUpdate: widget.enableSwipe ? (details) {
-        if (_animationController.isAnimating) return;
-        setState(() {
-          _dragOffset += details.delta.dx;
-          _dragOffset = _dragOffset.clamp(-actionWidth, actionWidth);
-        });
-      } : null,
-      onHorizontalDragEnd: widget.enableSwipe ? (details) {
-        if (_dragOffset > dragThreshold) {
-          widget.onSwipeRight?.call();
-          _animateTo(0);
-        } else if (_dragOffset < -dragThreshold) {
-          widget.onSwipeLeft?.call();
-          _animateTo(0);
-        } else {
-          _animateTo(0);
-        }
-      } : null,
+      onHorizontalDragStart:
+          widget.enableSwipe
+              ? (_) {
+                if (_animationController.isAnimating) {
+                  _animationController.stop();
+                }
+              }
+              : null,
+      onHorizontalDragUpdate:
+          widget.enableSwipe
+              ? (details) {
+                if (_animationController.isAnimating) return;
+                setState(() {
+                  _dragOffset += details.delta.dx;
+                  _dragOffset = _dragOffset.clamp(-actionWidth, actionWidth);
+                });
+              }
+              : null,
+      onHorizontalDragEnd:
+          widget.enableSwipe
+              ? (details) {
+                if (_dragOffset > dragThreshold) {
+                  widget.onSwipeRight?.call();
+                  _animateTo(0);
+                } else if (_dragOffset < -dragThreshold) {
+                  widget.onSwipeLeft?.call();
+                  _animateTo(0);
+                } else {
+                  _animateTo(0);
+                }
+              }
+              : null,
       child: AnimatedBuilder(
         animation: _animationController,
         builder: (context, child) {
@@ -167,7 +177,10 @@ class _TaskCardState extends State<TaskCard>
                                 children: [
                                   Icon(
                                     Icons.check_circle,
-                                    color: _getActionIconColor(colorScheme, true),
+                                    color: _getActionIconColor(
+                                      colorScheme,
+                                      true,
+                                    ),
                                     size: 32,
                                   ),
                                   const SizedBox(height: 2),
@@ -237,133 +250,152 @@ class _TaskCardState extends State<TaskCard>
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: widget.onTap,
+                        onHighlightChanged: (pressed) {
+                          if (_isPressed != pressed) {
+                            setState(() => _isPressed = pressed);
+                          }
+                        },
                         borderRadius: BorderRadius.circular(16),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 4,
-                                height: 72,
-                                margin: const EdgeInsets.only(top: 2),
-                                decoration: BoxDecoration(
-                                  color: priorityColor,
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    LinkableTaskText(
-                                      currentTask.title,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        decoration:
-                                            currentTask.isDone
-                                                ? TextDecoration.lineThrough
-                                                : null,
-                                        color: colorScheme.onSurface,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
+                        child: AnimatedScale(
+                          scale: _isPressed ? .992 : 1,
+                          duration: const Duration(milliseconds: 110),
+                          curve: Curves.easeOut,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                            child: IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (attachmentBytes != null) ...[
                                     SizedBox(
-                                      height: 28,
-                                      child: SingleChildScrollView(
-                                        scrollDirection: Axis.horizontal,
-                                        child: Row(
-                                          children: [
-                                            _MetaChip(
-                                              colorScheme: colorScheme,
-                                              icon: Icons.schedule_outlined,
-                                              label: DateFormat(
-                                                'EEE, dd MMM · HH:mm',
-                                                'id_ID',
-                                              ).format(currentTask.deadline),
-                                            ),
-                                            _MetaChip(
-                                              colorScheme: colorScheme,
-                                              icon: Icons.flag_outlined,
-                                              label: currentTask.priority,
-                                              color: priorityColor,
-                                            ),
-                                            if (currentTask.category !=
-                                                'Lainnya')
-                                              _MetaChip(
-                                                colorScheme: colorScheme,
-                                                icon: Icons.school_outlined,
-                                                label: currentTask.category,
-                                              ),
-                                          ],
+                                      width: 56,
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Image.memory(
+                                          attachmentBytes,
+                                          cacheWidth: 112,
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (_, _, _) =>
+                                                  const SizedBox.shrink(),
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(height: 6),
-                                    DeadlineRemainingText(
-                                      deadline: currentTask.deadline,
-                                      isCompleted: currentTask.isDone,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall?.copyWith(
-                                        fontWeight: FontWeight.w600,
+                                    const SizedBox(width: 10),
+                                  ],
+                                  Container(
+                                    width: 4,
+                                    decoration: BoxDecoration(
+                                      color: priorityColor,
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: AnimatedOpacity(
+                                      opacity: currentTask.isDone ? .82 : 1,
+                                      duration: const Duration(
+                                        milliseconds: 180,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          LinkableTaskText(
+                                            currentTask.title,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.titleMedium?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              decoration:
+                                                  currentTask.isDone
+                                                      ? TextDecoration
+                                                          .lineThrough
+                                                      : null,
+                                              color: colorScheme.onSurface,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 6,
+                                            children: [
+                                              _MetaChip(
+                                                colorScheme: colorScheme,
+                                                icon: Icons.schedule_outlined,
+                                                label: DateFormat(
+                                                  'EEE, dd MMM · HH:mm',
+                                                  'id_ID',
+                                                ).format(currentTask.deadline),
+                                              ),
+                                              _MetaChip(
+                                                colorScheme: colorScheme,
+                                                icon: Icons.flag_outlined,
+                                                label: currentTask.priority,
+                                                color: priorityColor,
+                                              ),
+                                              if (currentTask.category !=
+                                                  'Lainnya')
+                                                _MetaChip(
+                                                  colorScheme: colorScheme,
+                                                  icon: Icons.school_outlined,
+                                                  label: currentTask.category,
+                                                ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 6),
+                                          DeadlineRemainingText(
+                                            deadline: currentTask.deadline,
+                                            isCompleted: currentTask.isDone,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          if (currentTask
+                                              .subtasks
+                                              .isNotEmpty) ...[
+                                            const SizedBox(height: 8),
+                                            _SubtasksPreview(
+                                              task: currentTask,
+                                              colorScheme: colorScheme,
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                     ),
-                                    // Subtasks preview
-                                    if (currentTask.subtasks.isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      _SubtasksPreview(
-                                        task: currentTask,
-                                        colorScheme: colorScheme,
+                                  ),
+                                  // Right side - only toggle indicator (non-interactive)
+                                  const SizedBox(width: 12),
+                                  Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      // Toggle indicator (non-interactive, just visual)
+                                      Icon(
+                                        currentTask.isDone
+                                            ? Icons.check_circle
+                                            : Icons.radio_button_unchecked,
+                                        color:
+                                            currentTask.isDone
+                                                ? colorScheme.secondary
+                                                : colorScheme.onSurfaceVariant,
+                                        size: 24,
                                       ),
                                     ],
-                                  ],
-                                ),
-                              ),
-                              if (attachmentBytes != null) ...[
-                                const SizedBox(width: 8),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Image.memory(
-                                    attachmentBytes,
-                                    width: 56,
-                                    height: 56,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) =>
-                                        const SizedBox.shrink(),
-                                  ),
-                                ),
-                              ],
-                              // Right side - only toggle indicator (non-interactive)
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  // Toggle indicator (non-interactive, just visual)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: Icon(
-                                      currentTask.isDone
-                                          ? Icons.check_circle
-                                          : Icons.radio_button_unchecked,
-                                      color:
-                                          currentTask.isDone
-                                              ? colorScheme.secondary
-                                              : colorScheme.onSurfaceVariant,
-                                      size: 24,
-                                    ),
                                   ),
                                 ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                    ),
+                      ),
                     ),
                   ),
                 ),
@@ -419,9 +451,10 @@ class _TaskCardState extends State<TaskCard>
   }
 
   Uint8List? _firstAttachmentBytes(Task task) {
-    final value = task.imageBase64List.isNotEmpty
-        ? task.imageBase64List.first
-        : task.imageBase64;
+    final value =
+        task.imageBase64List.isNotEmpty
+            ? task.imageBase64List.first
+            : task.imageBase64;
     if (value == null || value.isEmpty) return null;
     try {
       final encoded = value.contains(',') ? value.split(',').last : value;

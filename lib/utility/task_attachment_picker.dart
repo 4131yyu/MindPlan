@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -71,11 +73,12 @@ class TaskAttachmentPicker extends StatefulWidget {
     return showDialog<void>(
       context: context,
       barrierColor: Colors.black87,
-      builder: (dialogContext) => _TaskImageGalleryPreview(
-        images: images,
-        initialIndex: initialIndex,
-        positionLabel: positionLabel,
-      ),
+      builder:
+          (dialogContext) => _TaskImageGalleryPreview(
+            images: images,
+            initialIndex: initialIndex,
+            positionLabel: positionLabel,
+          ),
     );
   }
 
@@ -111,10 +114,10 @@ class _TaskAttachmentPickerState extends State<TaskAttachmentPicker> {
       late final List<XFile> picked;
       if (source == ImageSource.gallery) {
         picked = await picker.pickMultiImage(
-              maxWidth: 1080,
-              imageQuality: 70,
-              limit: remaining,
-            );
+          maxWidth: 1080,
+          imageQuality: 70,
+          limit: remaining,
+        );
       } else {
         final image = await picker.pickImage(
           source: ImageSource.camera,
@@ -154,16 +157,19 @@ class _TaskAttachmentPickerState extends State<TaskAttachmentPicker> {
   }
 
   bool _canAcceptDrop(DropOverEvent event) {
-    final remaining = TaskAttachmentPicker.maxImages -
+    final remaining =
+        TaskAttachmentPicker.maxImages -
         widget.images.length -
         _pendingDropCount;
     if (remaining <= 0) return false;
-    return event.session.items.any((item) =>
-        _imageFormats.any((format) => item.canProvide(format)));
+    return event.session.items.any(
+      (item) => _imageFormats.any((format) => item.canProvide(format)),
+    );
   }
 
   Future<void> _performDrop(PerformDropEvent event) async {
-    var remaining = TaskAttachmentPicker.maxImages -
+    var remaining =
+        TaskAttachmentPicker.maxImages -
         widget.images.length -
         _pendingDropCount;
     final reads = <Future<Uint8List?>>[];
@@ -186,15 +192,17 @@ class _TaskAttachmentPickerState extends State<TaskAttachmentPicker> {
       reader.getFile(
         acceptedFormat,
         (file) {
-          unawaited(file.readAll().then<void>(
-            (bytes) {
-              if (!completer.isCompleted) completer.complete(bytes);
-            },
-            onError: (Object error) {
-              debugPrint('Gagal membaca gambar hasil drop: $error');
-              if (!completer.isCompleted) completer.complete(null);
-            },
-          ));
+          unawaited(
+            file.readAll().then<void>(
+              (bytes) {
+                if (!completer.isCompleted) completer.complete(bytes);
+              },
+              onError: (Object error) {
+                debugPrint('Gagal membaca gambar hasil drop: $error');
+                if (!completer.isCompleted) completer.complete(null);
+              },
+            ),
+          );
         },
         onError: (error) {
           debugPrint('Gagal membaca gambar yang di-drop: $error');
@@ -203,14 +211,24 @@ class _TaskAttachmentPickerState extends State<TaskAttachmentPicker> {
       );
     }
     try {
-      final droppedImages = (await Future.wait(reads))
-          .whereType<Uint8List>()
-          .toList();
+      final results = await Future.wait(reads);
+      final droppedImages = results.whereType<Uint8List>().toList();
+      if (droppedImages.length != reads.length) {
+        if (mounted) {
+          NotificationHelper.showError(
+            context: context,
+            message:
+                'Sebagian gambar gagal dibaca. Tidak ada gambar yang ditambahkan; coba pilih ulang.',
+          );
+        }
+        return;
+      }
       if (!mounted || droppedImages.isEmpty) return;
       widget.onChanged(
-        [...widget.images, ...droppedImages]
-            .take(TaskAttachmentPicker.maxImages)
-            .toList(),
+        [
+          ...widget.images,
+          ...droppedImages,
+        ].take(TaskAttachmentPicker.maxImages).toList(),
       );
     } finally {
       _pendingDropCount -= reads.length;
@@ -263,44 +281,67 @@ class _TaskAttachmentPickerState extends State<TaskAttachmentPicker> {
           const SizedBox(height: 12),
           SizedBox(
             height: 144,
-            child: Row(
-              children: [
-                _carouselArrow(
-                  context,
-                  icon: Icons.chevron_left_rounded,
-                  tooltip: 'Gambar sebelumnya',
-                  onPressed: () => _scrollCarousel(-150),
-                ),
-                Expanded(
-                  child: DropRegion(
-                    formats: _imageFormats,
-                    hitTestBehavior: HitTestBehavior.opaque,
-                    onDropOver: (event) => _canAcceptDrop(event)
-                        ? DropOperation.copy
-                        : DropOperation.none,
-                    onDropEnter: (_) => setState(() => _isDropHovered = true),
-                    onDropLeave: (_) => setState(() => _isDropHovered = false),
-                    onDropEnded: (_) => setState(() => _isDropHovered = false),
-                    onPerformDrop: _performDrop,
-                    child: ListView.builder(
-                      controller: _carouselController,
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      itemCount: images.length +
-                          (images.length < TaskAttachmentPicker.maxImages ? 1 : 0),
-                      itemBuilder: (context, index) => index < images.length
-                          ? _imageThumbnail(context, images[index], index, scheme)
-                          : _addImageZone(context, scheme),
-                    ),
-                  ),
-                ),
-                _carouselArrow(
-                  context,
-                  icon: Icons.chevron_right_rounded,
-                  tooltip: 'Gambar berikutnya',
-                  onPressed: () => _scrollCarousel(150),
-                ),
-              ],
+            child: DropRegion(
+              formats: _imageFormats,
+              hitTestBehavior: HitTestBehavior.opaque,
+              onDropOver:
+                  (event) =>
+                      _canAcceptDrop(event)
+                          ? DropOperation.copy
+                          : DropOperation.none,
+              onDropEnter: (_) => setState(() => _isDropHovered = true),
+              onDropLeave: (_) => setState(() => _isDropHovered = false),
+              onDropEnded: (_) => setState(() => _isDropHovered = false),
+              onPerformDrop: _performDrop,
+              child:
+                  images.isEmpty
+                      ? Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: double.infinity,
+                          child: _addImageZone(context, scheme, expanded: true),
+                        ),
+                      )
+                      : Row(
+                        children: [
+                          _carouselArrow(
+                            context,
+                            icon: Icons.chevron_left_rounded,
+                            tooltip: 'Gambar sebelumnya',
+                            onPressed: () => _scrollCarousel(-150),
+                          ),
+                          Expanded(
+                            child: ListView.builder(
+                              controller: _carouselController,
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              itemCount:
+                                  images.length +
+                                  (images.length <
+                                          TaskAttachmentPicker.maxImages
+                                      ? 1
+                                      : 0),
+                              itemBuilder:
+                                  (context, index) =>
+                                      index < images.length
+                                          ? _imageThumbnail(
+                                            context,
+                                            images[index],
+                                            index,
+                                            scheme,
+                                          )
+                                          : _addImageZone(context, scheme),
+                            ),
+                          ),
+                          _carouselArrow(
+                            context,
+                            icon: Icons.chevron_right_rounded,
+                            tooltip: 'Gambar berikutnya',
+                            onPressed: () => _scrollCarousel(150),
+                          ),
+                        ],
+                      ),
             ),
           ),
         ],
@@ -350,11 +391,12 @@ class _TaskAttachmentPickerState extends State<TaskAttachmentPicker> {
               Material(
                 color: scheme.surfaceContainerHighest,
                 child: InkWell(
-                  onTap: () => TaskAttachmentPicker.showPreview(
-                    context,
-                    bytes,
-                    position: index + 1,
-                  ),
+                  onTap:
+                      () => TaskAttachmentPicker.showPreview(
+                        context,
+                        bytes,
+                        position: index + 1,
+                      ),
                   child: TaskAttachmentPicker.image(
                     bytes,
                     width: 132,
@@ -392,7 +434,10 @@ class _TaskAttachmentPickerState extends State<TaskAttachmentPicker> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
                     child: Text(
                       '${index + 1}/${widget.images.length}',
                       style: const TextStyle(
@@ -434,11 +479,15 @@ class _TaskAttachmentPickerState extends State<TaskAttachmentPicker> {
     );
   }
 
-  Widget _addImageZone(BuildContext context, ColorScheme scheme) {
+  Widget _addImageZone(
+    BuildContext context,
+    ColorScheme scheme, {
+    bool expanded = false,
+  }) {
     return Padding(
-      padding: const EdgeInsets.only(right: 8),
+      padding: EdgeInsets.only(right: expanded ? 0 : 8),
       child: SizedBox(
-        width: 132,
+        width: expanded ? double.infinity : 132,
         height: 132,
         child: CustomPaint(
           foregroundPainter: _DashedBorderPainter(
@@ -446,9 +495,10 @@ class _TaskAttachmentPickerState extends State<TaskAttachmentPicker> {
             radius: 12,
           ),
           child: Material(
-            color: _isDropHovered
-                ? scheme.primary.withValues(alpha: .1)
-                : scheme.surfaceContainerHighest.withValues(alpha: .55),
+            color:
+                _isDropHovered
+                    ? scheme.primary.withValues(alpha: .1)
+                    : scheme.surfaceContainerHighest.withValues(alpha: .55),
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
@@ -495,7 +545,6 @@ class _TaskAttachmentPickerState extends State<TaskAttachmentPicker> {
     final next = [...widget.images]..removeAt(index);
     widget.onChanged(next);
   }
-
 }
 
 class _DashedBorderPainter extends CustomPainter {
@@ -507,12 +556,15 @@ class _DashedBorderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(rect.deflate(1), Radius.circular(radius)));
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
+    final path =
+        Path()..addRRect(
+          RRect.fromRectAndRadius(rect.deflate(1), Radius.circular(radius)),
+        );
+    final paint =
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5;
     for (final metric in path.computeMetrics()) {
       var distance = 0.0;
       while (distance < metric.length) {
@@ -547,6 +599,7 @@ class _TaskImageGalleryPreview extends StatefulWidget {
 class _TaskImageGalleryPreviewState extends State<_TaskImageGalleryPreview> {
   late final PageController _pageController;
   late int _currentIndex;
+  bool _isZoomed = false;
 
   @override
   void initState() {
@@ -563,47 +616,242 @@ class _TaskImageGalleryPreviewState extends State<_TaskImageGalleryPreview> {
 
   @override
   Widget build(BuildContext context) => Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: Stack(
-          children: [
-            PageView.builder(
-              controller: _pageController,
-              itemCount: widget.images.length,
-              onPageChanged: (index) => setState(() => _currentIndex = index),
-              itemBuilder: (context, index) => Center(
-                child: InteractiveViewer(
-                  minScale: 1,
-                  maxScale: 4,
-                  child: TaskAttachmentPicker.image(
-                    widget.images[index],
-                    fit: BoxFit.contain,
-                  ),
+    backgroundColor: Colors.black,
+    child: Stack(
+      children: [
+        PageView.builder(
+          controller: _pageController,
+          physics:
+              _isZoomed
+                  ? const NeverScrollableScrollPhysics()
+                  : const PageScrollPhysics(),
+          itemCount: widget.images.length,
+          onPageChanged:
+              (index) => setState(() {
+                _currentIndex = index;
+                _isZoomed = false;
+              }),
+          itemBuilder:
+              (context, index) => _ZoomableTaskImage(
+                key: ValueKey(index),
+                bytes: widget.images[index],
+                onZoomChanged: (zoomed) {
+                  if (_currentIndex == index &&
+                      _isZoomed != zoomed &&
+                      mounted) {
+                    setState(() => _isZoomed = zoomed);
+                  }
+                },
+              ),
+        ),
+        SafeArea(
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Tutup',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, color: Colors.white),
+              ),
+              const Spacer(),
+              Text(
+                widget.positionLabel ??
+                    '${_currentIndex + 1}/${widget.images.length}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 16),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ZoomableTaskImage extends StatefulWidget {
+  const _ZoomableTaskImage({
+    super.key,
+    required this.bytes,
+    required this.onZoomChanged,
+  });
+
+  final Uint8List bytes;
+  final ValueChanged<bool> onZoomChanged;
+
+  @override
+  State<_ZoomableTaskImage> createState() => _ZoomableTaskImageState();
+}
+
+class _ZoomableTaskImageState extends State<_ZoomableTaskImage>
+    with SingleTickerProviderStateMixin {
+  final TransformationController _transformationController =
+      TransformationController();
+  late final AnimationController _resetController;
+  late final CurvedAnimation _resetCurve;
+  Animation<Matrix4>? _resetAnimation;
+  Size? _naturalSize;
+  Size? _configuredViewport;
+  Size? _fitSize;
+  Matrix4? _fitTransform;
+  double _maxScale = 2;
+  bool _zoomed = false;
+  bool _decodeFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _resetController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
+    )..addListener(_applyResetAnimation);
+    _resetCurve = CurvedAnimation(
+      parent: _resetController,
+      curve: Curves.easeOutCubic,
+    );
+    unawaited(_readNaturalSize());
+  }
+
+  Future<void> _readNaturalSize() async {
+    ui.Codec? codec;
+    try {
+      codec = await ui.instantiateImageCodec(widget.bytes);
+      final frame = await codec.getNextFrame();
+      final size = Size(
+        frame.image.width.toDouble(),
+        frame.image.height.toDouble(),
+      );
+      frame.image.dispose();
+      if (!mounted) return;
+      setState(() => _naturalSize = size);
+    } catch (error) {
+      debugPrint('Gagal membaca ukuran asli lampiran: $error');
+      if (mounted) setState(() => _decodeFailed = true);
+    } finally {
+      codec?.dispose();
+    }
+  }
+
+  void _configureFit(Size viewport, Size natural) {
+    if (_configuredViewport == viewport) return;
+    _configuredViewport = viewport;
+    final fitScale = math.min(
+      1.0,
+      math.min(
+        viewport.width / natural.width,
+        viewport.height / natural.height,
+      ),
+    );
+    final fitSize = Size(natural.width * fitScale, natural.height * fitScale);
+    _fitSize = fitSize;
+    _maxScale = math.max(
+      2.0,
+      math.max(natural.width / fitSize.width, natural.height / fitSize.height),
+    );
+    _fitTransform =
+        Matrix4.identity()..translateByDouble(
+          (viewport.width - fitSize.width) / 2,
+          (viewport.height - fitSize.height) / 2,
+          0,
+          1,
+        );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _fitTransform == null) return;
+      _transformationController.value = _fitTransform!.clone();
+      _setZoomed(false);
+    });
+  }
+
+  void _handleInteraction() {
+    final scale = _transformationController.value.getMaxScaleOnAxis();
+    _setZoomed(scale > 1.015);
+  }
+
+  void _setZoomed(bool value) {
+    if (_zoomed == value) return;
+    _zoomed = value;
+    widget.onZoomChanged(value);
+  }
+
+  void _animateReset() {
+    final target = _fitTransform;
+    if (target == null) return;
+    _resetController.stop();
+    _resetAnimation = Matrix4Tween(
+      begin: _transformationController.value.clone(),
+      end: target.clone(),
+    ).animate(_resetCurve);
+    _resetController.forward(from: 0);
+  }
+
+  void _applyResetAnimation() {
+    final animation = _resetAnimation;
+    if (animation == null) return;
+    _transformationController.value = animation.value;
+    _handleInteraction();
+  }
+
+  @override
+  void dispose() {
+    _resetCurve.dispose();
+    _resetController
+      ..removeListener(_applyResetAnimation)
+      ..dispose();
+    _transformationController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final natural = _naturalSize;
+    if (natural == null) {
+      return Center(
+        child:
+            _decodeFailed
+                ? const Text(
+                  'Gambar tidak dapat dibuka.',
+                  style: TextStyle(color: Colors.white),
+                )
+                : const CircularProgressIndicator(),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewport = Size(constraints.maxWidth, constraints.maxHeight);
+        _configureFit(viewport, natural);
+        return Center(
+          child: GestureDetector(
+            onDoubleTap: _animateReset,
+            child: InteractiveViewer(
+              transformationController: _transformationController,
+              constrained: false,
+              alignment: Alignment.topLeft,
+              panEnabled: _zoomed,
+              boundaryMargin: EdgeInsets.symmetric(
+                horizontal: viewport.width,
+                vertical: viewport.height,
+              ),
+              minScale: 1,
+              maxScale: _maxScale,
+              onInteractionStart: (_) => _resetController.stop(),
+              onInteractionUpdate: (_) => _handleInteraction(),
+              onInteractionEnd: (_) => _handleInteraction(),
+              child: SizedBox(
+                width: _fitSize!.width,
+                height: _fitSize!.height,
+                child: Image.memory(
+                  widget.bytes,
+                  width: _fitSize!.width,
+                  height: _fitSize!.height,
+                  fit: BoxFit.contain,
+                  gaplessPlayback: true,
                 ),
               ),
             ),
-            SafeArea(
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Tutup',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, color: Colors.white),
-                  ),
-                  const Spacer(),
-                  Text(
-                    widget.positionLabel ??
-                        '${_currentIndex + 1}/${widget.images.length}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
+          ),
+        );
+      },
+    );
+  }
 }
-
