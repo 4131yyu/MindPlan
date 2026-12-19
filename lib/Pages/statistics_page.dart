@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -5,27 +7,102 @@ import 'package:fl_chart/fl_chart.dart';
 import '../utility/task_data.dart';
 import '../utility/task_model.dart';
 import '../utility/themed_surface.dart';
+import '../utility/app_tour_service.dart';
 
 // ============================================================================
 // StatisticsPage - Main Page
 // ============================================================================
 class StatisticsPage extends StatefulWidget {
-  const StatisticsPage({super.key});
+  const StatisticsPage({super.key, this.isActive = true});
+
+  final bool isActive;
 
   @override
   State<StatisticsPage> createState() => _StatisticsPageState();
 }
 
 class _StatisticsPageState extends State<StatisticsPage> {
+  final ScrollController _tourScrollController = ScrollController();
+  final GlobalKey _progressTourKey = GlobalKey();
+  final GlobalKey _categoryTourKey = GlobalKey();
   bool _isLoadingTasks = currentUserTasks.isEmpty;
+  bool _tourStartRequested = false;
 
   @override
   void initState() {
     super.initState();
     taskDataRevision.addListener(_handleTaskDataChanged);
     refreshCurrentUserTasks().whenComplete(() {
-      if (mounted) setState(() => _isLoadingTasks = false);
+      if (mounted) {
+        setState(() => _isLoadingTasks = false);
+        _maybeStartTour();
+      }
     });
+    if (widget.isActive) _scheduleTourStart();
+  }
+
+  @override
+  void didUpdateWidget(covariant StatisticsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) _scheduleTourStart();
+  }
+
+  void _scheduleTourStart() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _maybeStartTour();
+    });
+  }
+
+  void _maybeStartTour() {
+    if (!widget.isActive ||
+        _isLoadingTasks ||
+        _tourStartRequested ||
+        _progressTourKey.currentContext == null) {
+      return;
+    }
+    _tourStartRequested = true;
+    unawaited(
+      AppTourService.startIfNeeded(
+        context: context,
+        page: AppTourService.stats,
+        steps: [
+          AppTourStep(
+            id: 'stats_progress',
+            key: _progressTourKey,
+            title: 'Ringkasan Progres',
+            description:
+                'Pantau persentase tugas selesai, level, dan progres menuju level berikutnya.',
+          ),
+          AppTourStep(
+            id: 'stats_categories',
+            key: _categoryTourKey,
+            title: 'Grafik Kategori',
+            description: 'Bandingkan pembagian tugasmu menurut kategori.',
+            alignment: ContentAlign.top,
+          ),
+        ],
+        beforeFocus: (step) async {
+          if (step.id != 'stats_categories') return;
+          if (_tourScrollController.hasClients) {
+            await _tourScrollController.animateTo(
+              _tourScrollController.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+            );
+          }
+          await WidgetsBinding.instance.endOfFrame;
+          final targetContext = _categoryTourKey.currentContext;
+          if (targetContext != null && targetContext.mounted) {
+            await Scrollable.ensureVisible(
+              targetContext,
+              duration: const Duration(milliseconds: 220),
+              alignment: .48,
+              curve: Curves.easeOutCubic,
+            );
+          }
+        },
+      ),
+    );
   }
 
   void _handleTaskDataChanged() {
@@ -35,6 +112,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
   @override
   void dispose() {
     taskDataRevision.removeListener(_handleTaskDataChanged);
+    _tourScrollController.dispose();
     super.dispose();
   }
 
@@ -58,126 +136,135 @@ class _StatisticsPageState extends State<StatisticsPage> {
     }
     return ThemedScaffoldBackground(
       child: Scaffold(
-      backgroundColor: Colors.transparent,
-      extendBody: true,
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          onRefresh: () async {},
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 144),
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Perjalananmu',
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w900),
-                        ),
-                        const Text('Sedikit progres setiap hari berarti.'),
-                      ],
-                    ),
-                  ),
-                  CircleAvatar(
-                    backgroundColor: color.primaryContainer,
-                    child: Icon(Icons.insights_rounded, color: color.primary),
-                  ),
-                ],
-              ),
-              if (stats.total == 0) ...[
-                const SizedBox(height: 16),
-                const SizedBox(
-                  height: 240,
-                  child: Center(child: _EmptyStatisticsState()),
-                ),
-              ],
-              const SizedBox(height: 18),
-              _Hero(stats: stats),
-              const SizedBox(height: 16),
-              _Quest(stats: stats),
-              const SizedBox(height: 16),
-              _WeeklyTrendChart(stats: stats),
-              const SizedBox(height: 16),
-              _CategoryBreakdownChart(stats: stats),
-              const SizedBox(height: 16),
-              _Heatmap(stats: stats),
-              const SizedBox(height: 16),
-              _Card(
-                title: 'Ringkasan tugas',
-                child: LayoutBuilder(
-                  builder:
-                      (context, box) => GridView.count(
-                        padding: EdgeInsets.zero,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        crossAxisCount: box.maxWidth > 560 ? 4 : 2,
-                        mainAxisSpacing: 12,
-                        crossAxisSpacing: 12,
-                        childAspectRatio: 1.6,
+        backgroundColor: Colors.transparent,
+        extendBody: true,
+        body: SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+            onRefresh: () async {},
+            child: ListView(
+              controller: _tourScrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 144),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _Pill(
-                            '${stats.total}',
-                            'Total tugas',
-                            Icons.checklist_rounded,
-                            color.primary,
+                          Text(
+                            'Perjalananmu',
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w900),
                           ),
-                          _Pill(
-                            '${stats.completed}',
-                            'Terselesaikan',
-                            Icons.verified_rounded,
-                            color.secondary,
-                          ),
-                          _Pill(
-                            '${stats.active}',
-                            'Masih aktif',
-                            Icons.bolt_rounded,
-                            color.tertiary,
-                          ),
-                          _Pill(
-                            '${stats.overdue}',
-                            'Terlambat',
-                            Icons.alarm_rounded,
-                            color.error,
-                          ),
+                          const Text('Sedikit progres setiap hari berarti.'),
                         ],
                       ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              _Card(
-                title: 'Prioritas yang perlu dijaga',
-                child: Column(
-                  children: [
-                    _Priority(
-                      'Tinggi',
-                      stats.high,
-                      stats.active,
-                      color.error,
                     ),
-                    _Priority(
-                      'Sedang',
-                      stats.medium,
-                      stats.active,
-                      color.tertiary,
-                    ),
-                    _Priority(
-                      'Rendah',
-                      stats.low,
-                      stats.active,
-                      color.secondary,
+                    CircleAvatar(
+                      backgroundColor: color.primaryContainer,
+                      child: Icon(Icons.insights_rounded, color: color.primary),
                     ),
                   ],
                 ),
-              ),
-            ],
+                if (stats.total == 0) ...[
+                  const SizedBox(height: 16),
+                  const SizedBox(
+                    height: 240,
+                    child: Center(child: _EmptyStatisticsState()),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Padding(
+                  key: _progressTourKey,
+                  padding: EdgeInsets.zero,
+                  child: _Hero(stats: stats),
+                ),
+                const SizedBox(height: 16),
+                _Quest(stats: stats),
+                const SizedBox(height: 16),
+                _WeeklyTrendChart(stats: stats),
+                const SizedBox(height: 16),
+                Padding(
+                  key: _categoryTourKey,
+                  padding: EdgeInsets.zero,
+                  child: _CategoryBreakdownChart(stats: stats),
+                ),
+                const SizedBox(height: 16),
+                _Heatmap(stats: stats),
+                const SizedBox(height: 16),
+                _Card(
+                  title: 'Ringkasan tugas',
+                  child: LayoutBuilder(
+                    builder:
+                        (context, box) => GridView.count(
+                          padding: EdgeInsets.zero,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          crossAxisCount: box.maxWidth > 560 ? 4 : 2,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                          childAspectRatio: 1.6,
+                          children: [
+                            _Pill(
+                              '${stats.total}',
+                              'Total tugas',
+                              Icons.checklist_rounded,
+                              color.primary,
+                            ),
+                            _Pill(
+                              '${stats.completed}',
+                              'Terselesaikan',
+                              Icons.verified_rounded,
+                              color.secondary,
+                            ),
+                            _Pill(
+                              '${stats.active}',
+                              'Masih aktif',
+                              Icons.bolt_rounded,
+                              color.tertiary,
+                            ),
+                            _Pill(
+                              '${stats.overdue}',
+                              'Terlambat',
+                              Icons.alarm_rounded,
+                              color.error,
+                            ),
+                          ],
+                        ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _Card(
+                  title: 'Prioritas yang perlu dijaga',
+                  child: Column(
+                    children: [
+                      _Priority(
+                        'Tinggi',
+                        stats.high,
+                        stats.active,
+                        color.error,
+                      ),
+                      _Priority(
+                        'Sedang',
+                        stats.medium,
+                        stats.active,
+                        color.tertiary,
+                      ),
+                      _Priority(
+                        'Rendah',
+                        stats.low,
+                        stats.active,
+                        color.secondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -202,7 +289,11 @@ class _EmptyStatisticsState extends StatelessWidget {
               color: scheme.primary.withValues(alpha: .12),
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.insights_outlined, size: 32, color: scheme.primary),
+            child: Icon(
+              Icons.insights_outlined,
+              size: 32,
+              color: scheme.primary,
+            ),
           ),
           const SizedBox(height: 10),
           Text(
@@ -529,11 +620,84 @@ class _WeeklyTrendChart extends StatelessWidget {
       title: 'Tren Mingguan',
       subtitle: '7 hari terakhir',
       child: SizedBox(
-        height: 200,
-        child: LineChart(
-          LineChartData(
+        height: 242,
+        child: Column(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: RotatedBox(
+                      quarterTurns: 3,
+                      child: Text(
+                        'Tugas',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: c.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: LineChart(
+                      LineChartData(
             minY: 0,
             maxY: 5,
+            titlesData: FlTitlesData(
+              topTitles: const AxisTitles(
+                sideTitles: SideTitles(showTitles: false),
+              ),
+              rightTitles: const AxisTitles(
+                sideTitles: SideTitles(showTitles: false),
+              ),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 28,
+                  interval: 1,
+                  getTitlesWidget: (value, meta) => SideTitleWidget(
+                    meta: meta,
+                    space: 6,
+                    fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
+                    child: Text(
+                      value.toInt().toString(),
+                      textAlign: TextAlign.right,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: c.onSurfaceVariant,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 28,
+                  interval: 1,
+                  getTitlesWidget: (value, meta) {
+                    final index = value.toInt();
+                    if (index < 0 || index >= 7 || value != index.toDouble()) {
+                      return const SizedBox.shrink();
+                    }
+                    final date = _Stats(currentUserTasks).weeklyStats[index].date;
+                    return SideTitleWidget(
+                      meta: meta,
+                      space: 6,
+                      fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
+                      child: Text(
+                        DateFormat.E('id_ID').format(date),
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: c.onSurfaceVariant,
+                          fontSize: 9,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
             lineBarsData: [
               LineChartBarData(
                 spots: List.generate(
@@ -590,7 +754,24 @@ class _WeeklyTrendChart extends StatelessWidget {
                 ),
               ),
             ],
-          ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Hari',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: c.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -613,27 +794,28 @@ class _CategoryBreakdownChart extends StatelessWidget {
     if (total == 0) return const SizedBox();
 
     final sortedCategories = categories.toList();
-    final colors = Theme.of(context).brightness == Brightness.dark
-        ? const [
-            Color(0xFF9BB8FF),
-            Color(0xFF8ADBCB),
-            Color(0xFFFFC77A),
-            Color(0xFFFFA9C2),
-            Color(0xFFC4A7FF),
-            Color(0xFF8DD6F2),
-            Color(0xFFB7D986),
-            Color(0xFFF1A98B),
-          ]
-        : const [
-            Color(0xFF4169D8),
-            Color(0xFF13836F),
-            Color(0xFFB96500),
-            Color(0xFFB54263),
-            Color(0xFF7042B5),
-            Color(0xFF08789E),
-            Color(0xFF547B20),
-            Color(0xFFA64B2A),
-          ];
+    final colors =
+        Theme.of(context).brightness == Brightness.dark
+            ? const [
+              Color(0xFF9BB8FF),
+              Color(0xFF8ADBCB),
+              Color(0xFFFFC77A),
+              Color(0xFFFFA9C2),
+              Color(0xFFC4A7FF),
+              Color(0xFF8DD6F2),
+              Color(0xFFB7D986),
+              Color(0xFFF1A98B),
+            ]
+            : const [
+              Color(0xFF4169D8),
+              Color(0xFF13836F),
+              Color(0xFFB96500),
+              Color(0xFFB54263),
+              Color(0xFF7042B5),
+              Color(0xFF08789E),
+              Color(0xFF547B20),
+              Color(0xFFA64B2A),
+            ];
 
     final sections = <PieChartSectionData>[];
     for (final cat in sortedCategories) {
@@ -656,18 +838,16 @@ class _CategoryBreakdownChart extends StatelessWidget {
             color: percentageColor,
             shadows: [
               Shadow(
-                color: percentageColor == Colors.white
-                    ? Colors.black.withValues(alpha: .35)
-                    : Colors.white.withValues(alpha: .45),
+                color:
+                    percentageColor == Colors.white
+                        ? Colors.black.withValues(alpha: .35)
+                        : Colors.white.withValues(alpha: .45),
                 blurRadius: 2.5,
                 offset: const Offset(0, 1),
               ),
             ],
           ),
-          badgeWidget: _BadgeLabel(
-            label: cat.key,
-            color: color,
-          ),
+          badgeWidget: _BadgeLabel(label: cat.key, color: color),
           badgePositionPercentageOffset: 1.85,
         ),
       );
@@ -715,10 +895,7 @@ class _CategoryBreakdownChart extends StatelessWidget {
 class _BadgeLabel extends StatelessWidget {
   final String label;
   final Color color;
-  const _BadgeLabel({
-    required this.label,
-    required this.color,
-  });
+  const _BadgeLabel({required this.label, required this.color});
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -765,9 +942,9 @@ class _LegendItem extends StatelessWidget {
           color: color,
           shape: BoxShape.circle,
           border: Border.all(
-            color: Theme.of(context).colorScheme.onSurface.withValues(
-              alpha: .4,
-            ),
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: .4),
           ),
         ),
       ),
@@ -890,28 +1067,28 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) => ThemedCard(
     padding: const EdgeInsets.all(17),
     child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface,
+            fontSize: 17,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        if (subtitle != null)
           Text(
-            title,
+            subtitle!,
             style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurface,
-              fontSize: 17,
-              fontWeight: FontWeight.w900,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12,
             ),
           ),
-          if (subtitle != null)
-            Text(
-              subtitle!,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 12,
-              ),
-            ),
-          const SizedBox(height: 16),
-          child,
-        ],
+        const SizedBox(height: 16),
+        child,
+      ],
     ),
   );
 }

@@ -45,6 +45,8 @@ class _MainPageState extends State<MainPage> {
   ];
 
   final _homePageKey = GlobalKey();
+  final _navigationTourKey = GlobalKey();
+  final _addTaskTourKey = GlobalKey();
 
   Future<void> _addTask() async {
     final created = await Navigator.of(
@@ -62,10 +64,12 @@ class _MainPageState extends State<MainPage> {
       HomePage(
         key: _homePageKey,
         onNavigate: (index) => setState(() => _selectedIndex = index),
+        navigationTourKey: _navigationTourKey,
+        addTaskTourKey: _addTaskTourKey,
       ),
-      const TasksPage(),
-      const ScheduleWidget(),
-      StatisticsPage(),
+      TasksPage(isActive: _selectedIndex == 1),
+      ScheduleWidget(isActive: _selectedIndex == 2),
+      StatisticsPage(isActive: _selectedIndex == 3),
     ];
 
     final scheme = Theme.of(context).colorScheme;
@@ -81,67 +85,75 @@ class _MainPageState extends State<MainPage> {
             child: Row(
               children: [
                 Expanded(
-                  child: ThemedFloatingSurface(
-                    margin: EdgeInsets.zero,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 4,
-                    ),
-                    borderRadius: 32,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final tabWidth = constraints.maxWidth / 4;
-                        return SizedBox(
-                          width: constraints.maxWidth,
-                          height: 52,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              AnimatedPositioned(
-                                duration: const Duration(milliseconds: 250),
-                                curve: Curves.easeOutCubic,
-                                left: _selectedIndex * tabWidth,
-                                top: 0,
-                                bottom: 0,
-                                width: tabWidth,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 4,
-                                  ),
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: scheme.primary,
-                                      borderRadius: BorderRadius.circular(24),
+                  child: Padding(
+                    key: _navigationTourKey,
+                    padding: EdgeInsets.zero,
+                    child: ThemedFloatingSurface(
+                      margin: EdgeInsets.zero,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      borderRadius: 32,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final tabWidth = constraints.maxWidth / 4;
+                          return SizedBox(
+                            width: constraints.maxWidth,
+                            height: 52,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                AnimatedPositioned(
+                                  duration: const Duration(milliseconds: 250),
+                                  curve: Curves.easeOutCubic,
+                                  left: _selectedIndex * tabWidth,
+                                  top: 0,
+                                  bottom: 0,
+                                  width: tabWidth,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 4,
+                                    ),
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: scheme.primary,
+                                        borderRadius: BorderRadius.circular(24),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              Row(
-                                children: [
-                                  for (var index = 0;
+                                Row(
+                                  children: [
+                                    for (
+                                      var index = 0;
                                       index < _destinations.length;
-                                      index++)
-                                    Expanded(
-                                      child: _NavigationPillItem(
-                                        destination: _destinations[index],
-                                        selected: _selectedIndex == index,
-                                        onPressed: () => setState(
-                                          () => _selectedIndex = index,
+                                      index++
+                                    )
+                                      Expanded(
+                                        child: _NavigationPillItem(
+                                          destination: _destinations[index],
+                                          selected: _selectedIndex == index,
+                                          onPressed:
+                                              () => setState(
+                                                () => _selectedIndex = index,
+                                              ),
                                         ),
                                       ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                                  ],
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 SizedBox(
+                  key: _addTaskTourKey,
                   width: 54,
                   height: 54,
                   child: Material(
@@ -199,71 +211,66 @@ class _NavigationPillItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(26),
           onTap: onPressed,
           child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 34,
-                  height: 28,
-                  child: TweenAnimationBuilder<Color?>(
-                    tween: ColorTween(
-                      end:
-                          selected
-                              ? scheme.onPrimary
-                              : scheme.onSurfaceVariant,
-                    ),
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOutCubic,
-                    builder:
-                        (context, color, _) => AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 180),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder:
-                              (child, animation) => FadeTransition(
-                                opacity: animation,
-                                child: ScaleTransition(
-                                  scale: Tween<double>(
-                                    begin: .92,
-                                    end: 1,
-                                  ).animate(animation),
-                                  child: child,
-                                ),
-                              ),
-                          child: Icon(
-                            selected
-                                ? destination.selectedIcon
-                                : destination.icon,
-                            key: ValueKey(selected),
-                            size: 19,
-                            color: color,
-                          ),
-                        ),
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 34,
+                height: 28,
+                child: TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(
+                    end: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
                   ),
-                ),
-                const SizedBox(height: 0),
-                AnimatedDefaultTextStyle(
                   duration: const Duration(milliseconds: 250),
                   curve: Curves.easeOutCubic,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    height: 1.05,
-                    color:
-                        selected ? scheme.onPrimary : scheme.onSurfaceVariant,
-                    fontWeight:
-                        selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 11,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(destination.label, maxLines: 1),
-                    ),
+                  builder:
+                      (context, color, _) => AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder:
+                            (child, animation) => FadeTransition(
+                              opacity: animation,
+                              child: ScaleTransition(
+                                scale: Tween<double>(
+                                  begin: .92,
+                                  end: 1,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                            ),
+                        child: Icon(
+                          selected
+                              ? destination.selectedIcon
+                              : destination.icon,
+                          key: ValueKey(selected),
+                          size: 19,
+                          color: color,
+                        ),
+                      ),
+                ),
+              ),
+              const SizedBox(height: 0),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  height: 1.05,
+                  color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 11,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(destination.label, maxLines: 1),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
         ),
       ),
     );

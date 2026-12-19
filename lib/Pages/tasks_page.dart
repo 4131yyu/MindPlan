@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../utility/task_card.dart';
 import '../utility/task_data.dart';
 import '../utility/task_model.dart';
 import '../utility/themed_surface.dart';
+import '../utility/app_tour_service.dart';
 import 'Task_detail_Page.dart';
 
 enum _TaskStatusFilter { all, active, completed, today, overdue }
@@ -11,7 +14,9 @@ enum _TaskStatusFilter { all, active, completed, today, overdue }
 enum _TaskSort { newest, oldest, deadline, priority, title }
 
 class TasksPage extends StatefulWidget {
-  const TasksPage({super.key});
+  const TasksPage({super.key, this.isActive = true});
+
+  final bool isActive;
 
   @override
   State<TasksPage> createState() => _TasksPageState();
@@ -19,25 +24,130 @@ class TasksPage extends StatefulWidget {
 
 class _TasksPageState extends State<TasksPage> {
   final TextEditingController _searchController = TextEditingController();
+  final GlobalKey _searchTourKey = GlobalKey();
+  final GlobalKey _filterTourKey = GlobalKey();
+  final GlobalKey _taskListTourKey = GlobalKey();
   _TaskStatusFilter _status = _TaskStatusFilter.all;
   _TaskSort _sort = _TaskSort.newest;
   String _priority = 'Semua';
+  bool _tourStartRequested = false;
+  bool _cardGestureTourRequested = false;
 
   @override
   void initState() {
     super.initState();
     taskDataRevision.addListener(_refresh);
+    AppTourService.activityRevision.addListener(_handleTourActivityChanged);
+    if (widget.isActive) _scheduleTourStart();
+  }
+
+  @override
+  void didUpdateWidget(covariant TasksPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      _scheduleTourStart();
+      _scheduleCardGestureTour();
+    }
+  }
+
+  void _scheduleTourStart() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _maybeStartTour();
+    });
+  }
+
+  void _maybeStartTour() {
+    if (!widget.isActive ||
+        AppTourService.isShowing ||
+        _tourStartRequested ||
+        _searchTourKey.currentContext == null ||
+        _filterTourKey.currentContext == null ||
+        _taskListTourKey.currentContext == null) {
+      return;
+    }
+    _tourStartRequested = true;
+    unawaited(
+      AppTourService.startIfNeeded(
+        context: context,
+        page: AppTourService.tasks,
+        steps: [
+          AppTourStep(
+            id: 'tasks_search',
+            key: _searchTourKey,
+            title: 'Cari Tugas',
+            description:
+                'Temukan tugas berdasarkan judul, deskripsi, atau kategori.',
+          ),
+          AppTourStep(
+            id: 'tasks_filters',
+            key: _filterTourKey,
+            title: 'Filter dan Urutkan',
+            description:
+                'Saring tugas menurut status dan pilih urutan yang kamu perlukan.',
+          ),
+          AppTourStep(
+            id: 'tasks_list',
+            key: _taskListTourKey,
+            title: 'Daftar Tugas',
+            description:
+                'Ketuk kartu untuk melihat detail, atau gunakan kontrolnya untuk mengelola tugas.',
+          ),
+        ],
+      ),
+    );
+    _scheduleCardGestureTour();
+  }
+
+  void _handleTourActivityChanged() {
+    if (!mounted || AppTourService.isShowing) return;
+    _scheduleTourStart();
+    _scheduleCardGestureTour();
+  }
+
+  void _scheduleCardGestureTour() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _maybeStartCardGestureTour();
+    });
+  }
+
+  void _maybeStartCardGestureTour() {
+    if (!widget.isActive ||
+        AppTourService.isShowing ||
+        _cardGestureTourRequested ||
+        _filteredTasks().isEmpty ||
+        _taskListTourKey.currentContext == null) {
+      return;
+    }
+    _cardGestureTourRequested = true;
+    unawaited(
+      AppTourService.startIfNeeded(
+        context: context,
+        page: AppTourService.taskCardGesture,
+        steps: [
+          AppTourStep(
+            id: 'task_card_gesture',
+            key: _taskListTourKey,
+            title: 'Interaksi Kartu Tugas',
+            description:
+                'Geser kartu ke kanan untuk menandai selesai atau ke kiri untuk menghapus. Ketuk kartu untuk membuka detail dan lampiran; tombol status di kanan juga menandai tugas selesai.',
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   void dispose() {
     taskDataRevision.removeListener(_refresh);
+    AppTourService.activityRevision.removeListener(_handleTourActivityChanged);
     _searchController.dispose();
     super.dispose();
   }
 
   void _refresh() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _scheduleCardGestureTour();
   }
 
   List<Task> _filteredTasks() {
@@ -81,7 +191,8 @@ class _TasksPageState extends State<TasksPage> {
     final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
     final tasks = _filteredTasks();
-    final validTasks = currentUserTasks.where((task) => task.isValid()).toList();
+    final validTasks =
+        currentUserTasks.where((task) => task.isValid()).toList();
     final activeCount = validTasks.where((task) => !task.isDone).length;
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -118,6 +229,7 @@ class _TasksPageState extends State<TasksPage> {
       body: Column(
         children: [
           Padding(
+            key: _searchTourKey,
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
             child: ThemedFloatingSurface(
               borderRadius: 14,
@@ -147,19 +259,24 @@ class _TasksPageState extends State<TasksPage> {
             ),
           ),
           const SizedBox(height: 10),
-          _UnifiedFilterSortBar(
-            status: _status,
-            priority: _priority,
-            sort: _sort,
-            taskCount: tasks.length,
-            onStatusChanged: (value) => setState(() => _status = value),
-            onPriorityChanged: (value) => setState(() => _priority = value),
-            onSortChanged: (value) => setState(() => _sort = value),
+          Padding(
+            key: _filterTourKey,
+            padding: EdgeInsets.zero,
+            child: _UnifiedFilterSortBar(
+              status: _status,
+              priority: _priority,
+              sort: _sort,
+              taskCount: tasks.length,
+              onStatusChanged: (value) => setState(() => _status = value),
+              onPriorityChanged: (value) => setState(() => _priority = value),
+              onSortChanged: (value) => setState(() => _sort = value),
+            ),
           ),
           Expanded(
             child:
                 tasks.isEmpty
                     ? Center(
+                      key: _taskListTourKey,
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Column(
@@ -193,6 +310,7 @@ class _TasksPageState extends State<TasksPage> {
                         itemBuilder: (context, index) {
                           final task = tasks[index];
                           return TaskCard(
+                            key: index == 0 ? _taskListTourKey : null,
                             task: task,
                             onTap:
                                 () => Navigator.of(context).push(
@@ -235,7 +353,6 @@ class _TasksPageState extends State<TasksPage> {
     );
     if (confirmed == true) deleteTask(task.id);
   }
-
 }
 
 enum _FilterMenuType { priority, sort }
@@ -306,7 +423,8 @@ class _UnifiedFilterSortBarState extends State<_UnifiedFilterSortBar>
     ];
     const labels = ['Semua', 'Belum selesai', 'Selesai'];
     final selectedIndex = values.indexOf(widget.status);
-    final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+    final labelStyle =
+        Theme.of(context).textTheme.labelSmall?.copyWith(
           fontSize: 12,
           fontWeight: FontWeight.w500,
         ) ??
@@ -332,9 +450,10 @@ class _UnifiedFilterSortBarState extends State<_UnifiedFilterSortBar>
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
                       color: scheme.primary.withValues(
-                        alpha: Theme.of(context).brightness == Brightness.dark
-                            ? .22
-                            : .14,
+                        alpha:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? .22
+                                : .14,
                       ),
                       shape: const StadiumBorder(),
                     ),
@@ -351,25 +470,30 @@ class _UnifiedFilterSortBarState extends State<_UnifiedFilterSortBar>
                           customBorder: const StadiumBorder(),
                           splashColor: Colors.transparent,
                           highlightColor: Colors.transparent,
-                          overlayColor:
-                              const WidgetStatePropertyAll(Colors.transparent),
+                          overlayColor: const WidgetStatePropertyAll(
+                            Colors.transparent,
+                          ),
                           splashFactory: NoSplash.splashFactory,
                           onTap: () => widget.onStatusChanged(values[index]),
                           child: Center(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: AnimatedDefaultTextStyle(
                                   duration: const Duration(milliseconds: 240),
                                   curve: Curves.easeOutCubic,
                                   style: labelStyle.copyWith(
-                                    color: widget.status == values[index]
-                                        ? scheme.primary
-                                        : scheme.onSurfaceVariant,
-                                    fontWeight: widget.status == values[index]
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
+                                    color:
+                                        widget.status == values[index]
+                                            ? scheme.primary
+                                            : scheme.onSurfaceVariant,
+                                    fontWeight:
+                                        widget.status == values[index]
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
                                   ),
                                   child: Text(labels[index], maxLines: 1),
                                 ),
@@ -403,12 +527,12 @@ class _UnifiedFilterSortBarState extends State<_UnifiedFilterSortBar>
   Widget _buildMenuOverlay(BuildContext overlayContext) {
     final menu = _openMenu;
     if (menu == null) return const SizedBox.shrink();
-    final link = menu == _FilterMenuType.priority
-        ? _priorityMenuLink
-        : _sortMenuLink;
-    final items = menu == _FilterMenuType.priority
-        ? _priorities.length
-        : _TaskSort.values.length;
+    final link =
+        menu == _FilterMenuType.priority ? _priorityMenuLink : _sortMenuLink;
+    final items =
+        menu == _FilterMenuType.priority
+            ? _priorities.length
+            : _TaskSort.values.length;
 
     return Stack(
       children: [
@@ -427,17 +551,18 @@ class _UnifiedFilterSortBarState extends State<_UnifiedFilterSortBar>
           offset: const Offset(0, 8),
           child: AnimatedBuilder(
             animation: _menuController,
-            builder: (context, child) => Opacity(
-              opacity: _menuController.value,
-              child: Transform.translate(
-                offset: Offset(0, -7 * (1 - _menuController.value)),
-                child: Transform.scale(
-                  scale: .98 + .02 * _menuController.value,
-                  alignment: Alignment.topRight,
-                  child: child,
+            builder:
+                (context, child) => Opacity(
+                  opacity: _menuController.value,
+                  child: Transform.translate(
+                    offset: Offset(0, -7 * (1 - _menuController.value)),
+                    child: Transform.scale(
+                      scale: .98 + .02 * _menuController.value,
+                      alignment: Alignment.topRight,
+                      child: child,
+                    ),
+                  ),
                 ),
-              ),
-            ),
             child: Material(
               color: Colors.transparent,
               child: ThemedCard(
@@ -472,7 +597,8 @@ class _UnifiedFilterSortBarState extends State<_UnifiedFilterSortBar>
     final priority = isPriority ? _priorities[index] : null;
     final sort = isPriority ? null : _TaskSort.values[index];
     final label = priority ?? _sortLabel(sort!);
-    final selected = isPriority ? widget.priority == priority : widget.sort == sort;
+    final selected =
+        isPriority ? widget.priority == priority : widget.sort == sort;
     final animation = CurvedAnimation(
       parent: _menuController,
       curve: Interval(index * .08, 1, curve: Curves.easeOutCubic),

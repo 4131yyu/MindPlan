@@ -369,7 +369,7 @@ class _TaskCardState extends State<TaskCard>
                                       ),
                                     ),
                                   ),
-                                  // Right side - only toggle indicator (non-interactive)
+                                  // Right side - task completion toggle
                                   const SizedBox(width: 12),
                                   Column(
                                     mainAxisSize: MainAxisSize.min,
@@ -377,16 +377,33 @@ class _TaskCardState extends State<TaskCard>
                                     crossAxisAlignment:
                                         CrossAxisAlignment.center,
                                     children: [
-                                      // Toggle indicator (non-interactive, just visual)
-                                      Icon(
-                                        currentTask.isDone
-                                            ? Icons.check_circle
-                                            : Icons.radio_button_unchecked,
-                                        color:
+                                      IconButton(
+                                        tooltip:
                                             currentTask.isDone
-                                                ? colorScheme.secondary
-                                                : colorScheme.onSurfaceVariant,
-                                        size: 24,
+                                                ? 'Tandai belum selesai'
+                                                : 'Tandai selesai',
+                                        onPressed:
+                                            widget.onToggle == null
+                                                ? null
+                                                : () => widget.onToggle!(
+                                                  !currentTask.isDone,
+                                                ),
+                                        icon: Icon(
+                                          currentTask.isDone
+                                              ? Icons.check_circle
+                                              : Icons.radio_button_unchecked,
+                                          color:
+                                              currentTask.isDone
+                                                  ? colorScheme.secondary
+                                                  : colorScheme.onSurfaceVariant,
+                                          size: 24,
+                                        ),
+                                        visualDensity: VisualDensity.compact,
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 40,
+                                          minHeight: 40,
+                                        ),
                                       ),
                                     ],
                                   ),

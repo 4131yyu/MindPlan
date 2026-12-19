@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:project_application_uas/Pages/Task_detail_Page.dart';
@@ -6,12 +8,14 @@ import 'package:syncfusion_flutter_calendar/calendar.dart';
 import 'package:project_application_uas/utility/task_data.dart';
 import 'package:project_application_uas/utility/task_model.dart';
 import 'package:project_application_uas/utility/notification.dart';
+import 'package:project_application_uas/utility/app_tour_service.dart';
 import '../utility/themed_surface.dart';
 
 class ScheduleWidget extends StatefulWidget {
   final VoidCallback? onRefresh;
+  final bool isActive;
 
-  const ScheduleWidget({super.key, this.onRefresh});
+  const ScheduleWidget({super.key, this.onRefresh, this.isActive = true});
 
   @override
   State<ScheduleWidget> createState() => _ScheduleWidgetState();
@@ -20,10 +24,14 @@ class ScheduleWidget extends StatefulWidget {
 class _ScheduleWidgetState extends State<ScheduleWidget> {
   DateTime _selectedDate = DateTime.now();
   final CalendarController _calendarController = CalendarController();
+  final GlobalKey _calendarTourKey = GlobalKey();
+  final GlobalKey _taskListTourKey = GlobalKey();
   bool _isLoadingTasks = currentUserTasks.isEmpty;
+  bool _tourStartRequested = false;
 
   @override
   void dispose() {
+    AppTourService.activityRevision.removeListener(_handleTourActivityChanged);
     _calendarController.dispose();
     super.dispose();
   }
@@ -46,9 +54,68 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
   void initState() {
     super.initState();
     _calendarController.selectedDate = _selectedDate;
+    AppTourService.activityRevision.addListener(_handleTourActivityChanged);
     refreshCurrentUserTasks().whenComplete(() {
-      if (mounted) setState(() => _isLoadingTasks = false);
+      if (mounted) {
+        setState(() => _isLoadingTasks = false);
+        _scheduleTourStart();
+      }
     });
+    if (widget.isActive) _scheduleTourStart();
+  }
+
+  @override
+  void didUpdateWidget(covariant ScheduleWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) _scheduleTourStart();
+  }
+
+  void _scheduleTourStart() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _maybeStartTour();
+    });
+  }
+
+  void _handleTourActivityChanged() {
+    if (mounted && widget.isActive && !AppTourService.isShowing) {
+      _scheduleTourStart();
+    }
+  }
+
+  void _maybeStartTour() {
+    if (!widget.isActive ||
+        AppTourService.isShowing ||
+        _tourStartRequested ||
+        _isLoadingTasks ||
+        _calendarTourKey.currentContext == null ||
+        _taskListTourKey.currentContext == null) {
+      return;
+    }
+    _tourStartRequested = true;
+    unawaited(
+      AppTourService.startIfNeeded(
+        context: context,
+        page: AppTourService.schedule,
+        steps: [
+          AppTourStep(
+            id: 'schedule_calendar',
+            key: _calendarTourKey,
+            title: 'Pilih Tanggal',
+            description:
+                'Pilih hari pada kalender untuk melihat tugas yang tenggatnya jatuh pada tanggal itu.',
+            alignment: ContentAlign.bottom,
+          ),
+          AppTourStep(
+            id: 'schedule_tasks',
+            key: _taskListTourKey,
+            title: 'Tugas Terjadwal',
+            description:
+                'Daftar ini menampilkan tugas pada tanggal terpilih. Ketuk kartu untuk membuka detail dan lampirannya.',
+            alignment: ContentAlign.top,
+          ),
+        ],
+      ),
+    );
   }
 
   // Get tasks for a specific date
@@ -113,6 +180,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
   Widget _buildSfCalendar() {
     final scheme = Theme.of(context).colorScheme;
     return ThemedCard(
+          key: _calendarTourKey,
           margin: const EdgeInsets.symmetric(horizontal: 16),
           padding: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
@@ -369,6 +437,7 @@ class _ScheduleWidgetState extends State<ScheduleWidget> {
     final scheme = Theme.of(context).colorScheme;
 
     return ThemedCard(
+          key: _taskListTourKey,
           margin: const EdgeInsets.only(left: 16, right: 16, bottom: 128),
           padding: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,

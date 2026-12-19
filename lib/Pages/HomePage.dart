@@ -12,6 +12,7 @@ import '../utility/task_data.dart';
 import '../utility/task_model.dart';
 import '../utility/notification.dart';
 import '../utility/reminder_service.dart';
+import '../utility/app_tour_service.dart';
 import 'category_page.dart';
 import 'settings_page.dart';
 import 'Task_detail_Page.dart';
@@ -19,8 +20,15 @@ import '../utility/themed_surface.dart';
 
 class HomePage extends StatefulWidget {
   final ValueChanged<int>? onNavigate;
+  final GlobalKey navigationTourKey;
+  final GlobalKey addTaskTourKey;
 
-  const HomePage({super.key, this.onNavigate});
+  const HomePage({
+    super.key,
+    this.onNavigate,
+    required this.navigationTourKey,
+    required this.addTaskTourKey,
+  });
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -29,10 +37,13 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage>
     with AutomaticKeepAliveClientMixin, TickerProviderStateMixin {
   final GlobalKey _menuButtonKey = GlobalKey();
+  final GlobalKey _focusTaskTourKey = GlobalKey();
   late final AnimationController _menuAnimationController;
   OverlayEntry? _menuOverlayEntry;
   bool _isLoadingTasks = currentUserTasks.isEmpty;
   bool _taskLoadFailed = false;
+  bool _permissionRequestComplete = false;
+  bool _homeTourStarted = false;
   Timer? _taskLoadTimeout;
   Task? _lastDeletedTask;
   int? _lastDeletedIndex;
@@ -52,9 +63,72 @@ class _HomePageState extends State<HomePage>
     if (_isLoadingTasks) _startTaskLoadTimeout();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(ReminderService.instance.requestPermissions(context: context));
+      unawaited(_requestPermissionsThenStartTour());
       _syncCurrentTaskReminders();
     });
+  }
+
+  Future<void> _requestPermissionsThenStartTour() async {
+    try {
+      await ReminderService.instance.requestPermissions(context: context);
+    } catch (error) {
+      debugPrint('Permintaan izin awal gagal: $error');
+    }
+    if (!mounted) return;
+    _permissionRequestComplete = true;
+    _maybeStartHomeTour();
+  }
+
+  void _maybeStartHomeTour() {
+    if (!mounted ||
+        !_permissionRequestComplete ||
+        _isLoadingTasks ||
+        _taskLoadFailed ||
+        _homeTourStarted ||
+        _menuButtonKey.currentContext == null ||
+        _focusTaskTourKey.currentContext == null ||
+        widget.navigationTourKey.currentContext == null ||
+        widget.addTaskTourKey.currentContext == null) {
+      return;
+    }
+    _homeTourStarted = true;
+    unawaited(
+      AppTourService.startIfNeeded(
+        context: context,
+        page: AppTourService.home,
+        steps: [
+          AppTourStep(
+            id: 'home_header',
+            key: _menuButtonKey,
+            title: 'Aksi Beranda',
+            description:
+                'Buka menu untuk mengelola kategori, pengaturan, dan profil.',
+          ),
+          AppTourStep(
+            id: 'home_focus',
+            key: _focusTaskTourKey,
+            title: 'Tugas Fokus',
+            description:
+                'Lihat tugas aktif yang perlu diprioritaskan beserta tenggatnya.',
+          ),
+          AppTourStep(
+            id: 'home_navigation',
+            key: widget.navigationTourKey,
+            title: 'Navigasi Utama',
+            description:
+                'Pindah antara Beranda, Tugas, Jadwal, dan Statistik dari sini.',
+            alignment: ContentAlign.top,
+          ),
+          AppTourStep(
+            id: 'home_add_task',
+            key: widget.addTaskTourKey,
+            title: 'Tambah Tugas',
+            description: 'Gunakan tombol plus untuk mencatat tugas baru.',
+            alignment: ContentAlign.top,
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> refresh() async {
@@ -73,7 +147,10 @@ class _HomePageState extends State<HomePage>
       }
     } finally {
       _taskLoadTimeout?.cancel();
-      if (mounted) setState(() => _isLoadingTasks = false);
+      if (mounted) {
+        setState(() => _isLoadingTasks = false);
+        _maybeStartHomeTour();
+      }
     }
   }
 
@@ -95,6 +172,7 @@ class _HomePageState extends State<HomePage>
       _isLoadingTasks = false;
       _taskLoadFailed = false;
     });
+    _maybeStartHomeTour();
     _syncCurrentTaskReminders();
   }
 
@@ -256,9 +334,13 @@ class _HomePageState extends State<HomePage>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 144),
         children: [
-          _FocusTaskCard(
-            task: focusTask,
-            onOpen: focusTask == null ? null : () => _openTask(focusTask),
+          Padding(
+            key: _focusTaskTourKey,
+            padding: EdgeInsets.zero,
+            child: _FocusTaskCard(
+              task: focusTask,
+              onOpen: focusTask == null ? null : () => _openTask(focusTask),
+            ),
           ),
           const SizedBox(height: 14),
           ThemedCard(
@@ -698,9 +780,9 @@ class _NearbyTasksEmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
         ),
